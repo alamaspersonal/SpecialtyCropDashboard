@@ -36,7 +36,7 @@ The apps use the same order. `shared/priceEntries.js` uses $/lb if `price_per_lb
 | Kilograms | 1 kg = 2.20462 lb (`LB_PER_KG`) | "10 kg containers" → 22.05 lb |
 | Ounces | 16 oz = 1 lb, with ranges at the midpoint. Fluid ounces (a name containing "gallon") are skipped | "6 oz package" → 0.38 lb |
 | Grams | 1000 g = 1 kg | "flats 12 125-gm cups" → 3.31 lb |
-| Pints, cups (volume) | No weight, because it depends on the crop. Priced per container | "flats 12 1-pint baskets" → 12 units |
+| Pints, cups (volume) | Nothing: no weight, because it depends on the crop, and no unit count, because a basket or cup is not an item. Priced per package. An ounce figure in the name still gives a weight | "flats 12 1-pint baskets" → $/package; "1 Pint (11-12 Oz Cntr W/ Lid)" → 0.72 lb |
 | "N count" packs | Count only. Packs of packs multiply | "12 3-count packages" → 36 units |
 | "each", "per bunch", "per sleeve" | Priced per item | units = 1 |
 | Bushels and bare containers | Nothing. Step 2 may fill these in | "1 1/9 bushel cartons", "bins", "lugs" |

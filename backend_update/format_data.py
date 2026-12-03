@@ -274,9 +274,13 @@ def parse_package_measures(package):
 
     weight_lbs / weight_kgs are the TOTAL net product weight of the package (kg is
     derived from lbs and vice-versa so both columns are populated whenever either is
-    known). `units` is the count of individual sellable sub-units in the package
-    (e.g. the 12 in 'flats 12 1-pint baskets', or 1 for 'each'). Any value that
+    known). `units` is the count of individual sellable items in the package
+    (e.g. the 36 in '12 3-count packages', or 1 for 'each'). Any value that
     cannot be derived from the string is returned as None.
+
+    Volume containers (pints, cups) yield nothing: a pint's weight depends on
+    the crop, and a basket is not an item, so 'flats 12 1-pint baskets' is
+    priced per package, like any other unweighted package.
 
     Patterns covered, in priority order:
       1. Combined kg + lb        -> '5 kg/11 lb cartons', '9 kg (19.8 lb) containers'
@@ -288,9 +292,10 @@ def parse_package_measures(package):
       6. Leading ounces (+range) -> '6 oz package', '5-9 oz package'
       7. Leading grams           -> '100 gm packages'
       8. Per-item pricing        -> 'each', 'per bunch', 'per sleeve'      (units=1)
-      9. Leading count/volume    -> bare 'N pint' / 'N count'
+      9. Leading count           -> bare 'N count'
 
-    Bushels and bare containers ('cartons', 'bins', 'lugs', '1 layer', 'N inch')
+    Bushels, volume containers ('flats 12 1-pint baskets', '1 pint containers')
+    and bare containers ('cartons', 'bins', 'lugs', '1 layer', 'N inch')
     yield no weight because the figure depends on the commodity, so they stay None.
     """
     if package is None or (isinstance(package, float) and pd.isna(package)) or str(package).strip() == "":
@@ -308,8 +313,10 @@ def parse_package_measures(package):
         return (*_lbs_kgs(1.0), None)
 
     # 3. Count x per-unit measure, e.g. "12 1-lb", "4 2-1/2 lb", "12 18-oz", "12 125-gm".
+    #    Pint volumes ("12 1-pint baskets") are not matched: a pint has no
+    #    crop-independent weight and a basket is not an item.
     m = re.search(r'(\d+)\s+([\d./\s-]*?\d)\s*-?\s*'
-                  r'(lbs?|pounds?|oz|gms?|grams?|kgs?|pints?|pt|cups?|count|ct)\b', s)
+                  r'(lbs?|pounds?|oz|gms?|grams?|kgs?|count|ct)\b', s)
     if m:
         count = int(m.group(1))
         each = _parse_mixed_number(m.group(2))
@@ -322,11 +329,8 @@ def parse_package_measures(package):
             return (*_kgs_lbs(count * each), count)
         if unit.startswith(('gm', 'gram')):
             return (*_kgs_lbs(count * each / 1000.0), count)
-        if unit in ('count', 'ct'):
-            # "12 3-count packages" -> 36 individual items
-            return None, None, int(count * each) if each else count
-        # pint / pt / cup -> volume measure, weight depends on commodity
-        return None, None, count
+        # count / ct: "12 3-count packages" -> 36 individual items
+        return None, None, int(count * each) if each else count
 
     # 4. Leading kilograms, e.g. "10 kg containers".
     m = re.search(r'(?<![\d.])(\d+(?:\.\d+)?)\s*kg\b', s)
@@ -357,8 +361,9 @@ def parse_package_measures(package):
     if s == 'each' or s.startswith('per '):
         return None, None, 1
 
-    # 9. Bare count / volume with no weight, e.g. "1 pint containers", "3 count".
-    m = re.search(r'(?<![\d.])(\d+)\s*(pints?|pt|count|ct|cups?)\b', s)
+    # 9. Bare count with no weight, e.g. "3 count". ("1 pint containers" stays
+    #    unmeasured and is priced per package.)
+    m = re.search(r'(?<![\d.])(\d+)\s*(count|ct)\b', s)
     if m:
         return None, None, int(m.group(1))
 
@@ -441,8 +446,9 @@ def format_for_unified_crop_price(df):
         #     count ("flats 8 1-lb containers" = 8 clamshells) is NOT a meaningful
         #     "unit" to price by, and $/lb is the correct cross-package comparable.
         #   - packages with no weight but a genuine count ("each", "per bunch",
-        #     "3 count", "12 1-pint baskets") -> price_per_unit.
-        #   - packages with neither ("cartons tray pack", bushels) -> both None.
+        #     "3 count") -> price_per_unit.
+        #   - packages with neither ("cartons tray pack", bushels, pint/cup
+        #     volumes like "flats 12 1-pint baskets") -> both None ($/package).
         has_weight = price_avg is not None and weight_lbs and weight_lbs > 0
         price_per_lb = round(price_avg / weight_lbs, 2) if has_weight else None
         price_per_unit = (round(price_avg / units, 2)
