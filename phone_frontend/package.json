@@ -30,6 +30,7 @@
     "@shopify/react-native-skia": "2.2.12",
     "@supabase/supabase-js": "^2.90.1",
     "expo": "~54.0.29",
+    "expo-file-system": "~19.0.24",
     "expo-image-picker": "~17.0.10",
     "expo-linear-gradient": "~15.0.8",
     "expo-status-bar": "~3.0.9",

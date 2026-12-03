@@ -9,7 +9,6 @@ import { hasCompletedOnboarding } from './src/services/userStorage';
 // Screens
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import HomeScreen from './src/screens/HomeScreen';
-import WelcomeScreen from './src/screens/WelcomeScreen';
 import FiltersScreen from './src/screens/FiltersScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import AccountScreen from './src/screens/AccountScreen';
@@ -67,7 +66,6 @@ function AppNavigator() {
       >
         <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         <Stack.Screen name="Home" component={HomeScreen} />
-        <Stack.Screen name="Welcome" component={WelcomeScreen} />
         <Stack.Screen name="Filters" component={FiltersScreen} />
         <Stack.Screen name="Account" component={AccountScreen} />
         <Stack.Screen name="Dashboard" component={DashboardScreen} />

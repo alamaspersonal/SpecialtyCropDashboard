@@ -212,7 +212,7 @@ function FilterChipRow({ options, selectedValue, onSelect, label, colors, enable
 // Dependencies removed as they are housed in ExpandableBottomSheet.js
 
 // ── Main Component ──────────────────────────────────────────────
-export default function PriceOverTimeChart({ filters, organicOnly }) {
+export default function PriceOverTimeChart({ filters, organicOnly, selectedVariety = '' }) {
     const { colors, isDark } = useTheme();
     // The plot follows the app theme: navy in dark mode, white in light mode.
     const chartTheme = isDark
@@ -238,7 +238,7 @@ export default function PriceOverTimeChart({ filters, organicOnly }) {
         unit,
         unitOptions,
         granularity,
-    } = usePriceTimeSeries(filters, { organicOnly, cpiAdjusted: true });
+    } = usePriceTimeSeries(filters, { organicOnly, variety: selectedVariety, cpiAdjusted: true });
 
     // All three lines share one unit, so one label covers the chart.
     const unitLabel = unitInfo(unit).suffix;
@@ -330,6 +330,12 @@ export default function PriceOverTimeChart({ filters, organicOnly }) {
     const [activeIndex, setActiveIndex] = useState(null);
     const [isScrubbing, setIsScrubbing] = useState(false); // Disable scroll while scrubbing
     const [detailsModalVisible, setDetailsModalVisible] = useState(false);
+    // A scrubbed point belongs to the data it was picked from: a new range,
+    // unit or filter means new points, so drop it rather than index past the end.
+    useEffect(() => {
+        setActiveIndex(null);
+        setActiveTooltip(null);
+    }, [chartData]);
     const displayTooltip = activeTooltip || (chartData.length > 0 ? chartData[chartData.length - 1] : null);
 
     // ── Apple Stocks-style stats ──
@@ -584,6 +590,10 @@ export default function PriceOverTimeChart({ filters, organicOnly }) {
 
             <Text style={{ fontSize: 10, color: colors.textSecondary, textAlign: 'center', marginBottom: 6 }}>
                 {`Price${unitLabel}`}
+                {/* The Prices view's filters apply here too, but their controls
+                    aren't shown in this view, so name them. */}
+                {selectedVariety ? ` · ${selectedVariety}` : ''}
+                {organicOnly ? ' · Organic only' : ''}
                 {granularity === 'month' ? ' · Monthly averages' : ''}
                 {cpiActive ? ' · Inflation-adjusted' : ''}
                 {unit !== 'lb' ? ' · One package per line' : ''}
@@ -666,10 +676,12 @@ export default function PriceOverTimeChart({ filters, organicOnly }) {
                                 const activePoint = pointsRef.current.retail?.[activeIndex] || 
                                                     pointsRef.current.terminal?.[activeIndex] || 
                                                     pointsRef.current.shipping?.[activeIndex];
-                                if (!activePoint) return null;
+                                const dataRow = chartData[activeIndex];
+                                // The effect above clears activeIndex after the data
+                                // changes; this render can still carry the old one.
+                                if (!activePoint || !dataRow) return null;
                                 const xPos = activePoint.x + 7;
                                 const isRightEdge = xPos > SCREEN_WIDTH - 120;
-                                const dataRow = chartData[activeIndex];
                                 
                                 const monthLabel = dataRow?.date
                                     ? new Date(dataRow.date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })

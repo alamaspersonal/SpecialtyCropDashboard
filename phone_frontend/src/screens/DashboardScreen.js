@@ -23,7 +23,7 @@ import { formatReportDate } from '../shared/dates';
 
 export default function DashboardScreen({ route, navigation }) {
     const { colors, isDark } = useTheme();
-    const { filters, organicOnly: initialOrganicOnly } = route.params;
+    const { filters, organicOnly: initialOrganicOnly, initialVariety = '' } = route.params;
 
     // ── UI-level state (not data-engine) ──
     const [isFavorite, setIsFavorite] = useState(false);
@@ -37,10 +37,17 @@ export default function DashboardScreen({ route, navigation }) {
     const [customEndDate, setCustomEndDate] = useState(new Date());
     const [showDateModal, setShowDateModal] = useState(false);
     const [activeDatePicker, setActiveDatePicker] = useState(null);
+    // The modal edits a draft; only Apply Range commits it, so Cancel cancels
+    // and the dashboard doesn't refetch on every tap inside the modal.
+    const [draftStartDate, setDraftStartDate] = useState(customStartDate);
+    const [draftEndDate, setDraftEndDate] = useState(customEndDate);
 
     // Top-level Filter Controls
     const [organicOnly, setOrganicOnly] = useState(initialOrganicOnly || false);
     const [selectedVariety, setSelectedVariety] = useState('');
+    // A variety picked from Home search, applied once the data has loaded and
+    // only if this crop's recent reports include it.
+    const [pendingVariety, setPendingVariety] = useState(initialVariety);
     const [showVarietyModal, setShowVarietyModal] = useState(false);
     const [varietySearch, setVarietySearch] = useState('');
 
@@ -69,6 +76,38 @@ export default function DashboardScreen({ route, navigation }) {
         serverDateBounds,
         actions,
     } = hookData;
+
+    useEffect(() => {
+        if (!pendingVariety || loading) return;
+        if (varietyOptions.includes(pendingVariety)) setSelectedVariety(pendingVariety);
+        setPendingVariety('');
+    }, [pendingVariety, loading, varietyOptions]);
+
+    // Default the custom range to the 30 days ending on this crop's latest
+    // report, not today: many crops haven't reported in the last 30 days, and
+    // a range with no reports left nothing to show.
+    useEffect(() => {
+        if (!serverDateBounds.resolved || !serverDateBounds.max || timeRange === 'custom') return;
+        const end = new Date(serverDateBounds.max);
+        const start = new Date(end);
+        start.setDate(start.getDate() - 30);
+        if (serverDateBounds.min && start < serverDateBounds.min) start.setTime(serverDateBounds.min.getTime());
+        setCustomStartDate(start);
+        setCustomEndDate(end);
+        // Only when the crop's bounds arrive, not on every time-range change
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [serverDateBounds.resolved, serverDateBounds.maxKey]);
+
+    // Organic stays switchable while it's on, even when these reports have no
+    // organic rows — otherwise an Organic pick from Filters hid every price
+    // behind a disabled checkbox.
+    const canToggleOrganic = hasOrganicData || organicOnly;
+
+    const openDateModal = () => {
+        setDraftStartDate(customStartDate);
+        setDraftEndDate(customEndDate);
+        setShowDateModal(true);
+    };
 
     // ── Favorite status ──
     useEffect(() => {
@@ -128,7 +167,7 @@ export default function DashboardScreen({ route, navigation }) {
             <ScrollOrView {...scrollProps}>
                 {loading ? (
                     <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 50 }} />
-                ) : stats ? (
+                ) : (
                     <>
                         {viewMode === 'chart' ? null : (
                             <>
@@ -151,28 +190,24 @@ export default function DashboardScreen({ route, navigation }) {
                                     style={[
                                         styles.organicCheckbox,
                                         {
-                                            backgroundColor: !hasOrganicData
-                                                ? colors.surfaceElevated
-                                                : organicOnly
-                                                    ? '#dcfce7'
-                                                    : colors.surfaceElevated,
-                                            opacity: hasOrganicData ? 1 : 0.5
+                                            backgroundColor: organicOnly ? '#dcfce7' : colors.surfaceElevated,
+                                            opacity: canToggleOrganic ? 1 : 0.5
                                         }
                                     ]}
-                                    onPress={() => hasOrganicData && setOrganicOnly(!organicOnly)}
-                                    disabled={!hasOrganicData}
-                                    activeOpacity={hasOrganicData ? 0.7 : 1}
+                                    onPress={() => canToggleOrganic && setOrganicOnly(!organicOnly)}
+                                    disabled={!canToggleOrganic}
+                                    activeOpacity={canToggleOrganic ? 0.7 : 1}
                                 >
                                     <View style={[
                                         styles.checkbox,
-                                        organicOnly && hasOrganicData && styles.checkboxChecked,
-                                        !hasOrganicData && styles.checkboxDisabled
+                                        organicOnly && styles.checkboxChecked,
+                                        !canToggleOrganic && styles.checkboxDisabled
                                     ]}>
-                                        {organicOnly && hasOrganicData && <Ionicons name="checkmark" size={14} color="white" />}
+                                        {organicOnly && <Ionicons name="checkmark" size={14} color="white" />}
                                     </View>
                                     <Text style={[
                                         styles.organicLabel,
-                                        { color: !hasOrganicData ? colors.textMuted : organicOnly ? '#166534' : colors.text }
+                                        { color: !canToggleOrganic ? colors.textMuted : organicOnly ? '#166534' : colors.text }
                                     ]}>
                                         {hasOrganicData ? 'Organic Only' : 'Organic Only (No Data)'}
                                     </Text>
@@ -207,7 +242,7 @@ export default function DashboardScreen({ route, navigation }) {
                                             borderColor: timeRange === 'custom' ? colors.accent : colors.border,
                                         }
                                     ]}
-                                    onPress={() => setShowDateModal(true)}
+                                    onPress={openDateModal}
                                     activeOpacity={0.7}
                                 >
                                     <Ionicons
@@ -239,40 +274,49 @@ export default function DashboardScreen({ route, navigation }) {
                                 </TouchableOpacity>
 
                                 {/* Date Range Display */}
-                                {timeRange !== 'custom' && stats.overallDateRange && (
+                                {timeRange !== 'custom' && stats?.overallDateRange && (
                                     <View style={[styles.dateRangeContainer, { backgroundColor: colors.surfaceElevated }]}>
                                         <Ionicons name="calendar-outline" size={14} color={colors.textMuted} />
                                         <Text style={[styles.dateRangeText, { color: colors.textSecondary }]}>
                                             {timeRange === 'daily'
-                                                ? `Data from: ${formatDateShort(stats.overallDateRange.end)}`
-                                                : `${formatDateShort(stats.overallDateRange.start)} — ${formatDateShort(stats.overallDateRange.end)}`
+                                                ? `Data from: ${formatDateShort(stats?.overallDateRange.end)}`
+                                                : `${formatDateShort(stats?.overallDateRange.start)} — ${formatDateShort(stats?.overallDateRange.end)}`
                                             }
                                         </Text>
                                     </View>
                                 )}
-                                {timeRange !== 'daily' && timeRange !== 'custom' && stats.overallDateRange && (
+                                {timeRange !== 'daily' && timeRange !== 'custom' && stats?.overallDateRange && (
                                     <Text style={[styles.dateRangeSubtext, { color: colors.textMuted }]}>
                                         {timeRange === '7day' ? '7 days' : '30 days'} before most recent report
                                     </Text>
                                 )}
-                                {timeRange === 'custom' && stats.usesMonthly && (
+                                {timeRange === 'custom' && stats?.usesMonthly && (
                                     <Text style={[styles.dateRangeSubtext, { color: colors.textMuted }]}>
                                         Long range: averaged from monthly data, so the Origin filter isn't available
                                     </Text>
                                 )}
 
-                                {/* Waterfall Component */}
-                                <ErrorBoundary>
-                                    <PriceWaterfallMobile
-                                        stats={stats}
-                                        packageData={packageOptions}
-                                        originData={originOptions}
-                                        districtData={districtOptions}
-                                        varietyData={marketVarietyOptions}
-                                        actions={actions}
-                                        cpiAdjusted={timeRange === 'custom'}
-                                    />
-                                </ErrorBoundary>
+                                {/* Waterfall Component. With no data the controls
+                                    above stay, so a different range can be picked. */}
+                                {stats ? (
+                                    <ErrorBoundary>
+                                        <PriceWaterfallMobile
+                                            stats={stats}
+                                            packageData={packageOptions}
+                                            originData={originOptions}
+                                            districtData={districtOptions}
+                                            varietyData={marketVarietyOptions}
+                                            actions={actions}
+                                            cpiAdjusted={timeRange === 'custom'}
+                                        />
+                                    </ErrorBoundary>
+                                ) : (
+                                    <Text style={[styles.noDataText, { color: colors.textSecondary }]}>
+                                        {timeRange === 'custom'
+                                            ? 'No reports in this date range. Pick another range or clear it.'
+                                            : 'No data available for this selection.'}
+                                    </Text>
+                                )}
                             </>
                         )}
 
@@ -282,12 +326,11 @@ export default function DashboardScreen({ route, navigation }) {
                                 <PriceOverTimeChart
                                     filters={filters}
                                     organicOnly={organicOnly}
+                                    selectedVariety={selectedVariety}
                                 />
                             </ErrorBoundary>
                         )}
                     </>
-                ) : (
-                    <Text style={[styles.noDataText, { color: colors.textSecondary }]}>No data available for this selection.</Text>
                 )}
             </ScrollOrView>
 
@@ -398,8 +441,8 @@ export default function DashboardScreen({ route, navigation }) {
                                                 if (serverDateBounds.min && start < serverDateBounds.min) {
                                                     start.setTime(serverDateBounds.min.getTime());
                                                 }
-                                                setCustomStartDate(start);
-                                                setCustomEndDate(end);
+                                                setDraftStartDate(start);
+                                                setDraftEndDate(end);
                                                 setActiveDatePicker(null);
                                             }}
                                         >
@@ -427,7 +470,7 @@ export default function DashboardScreen({ route, navigation }) {
                                 >
                                     <Text style={[styles.dateCardLabel, { color: colors.textMuted }]}>Start Date</Text>
                                     <Text style={[styles.dateCardValue, { color: colors.text }]}>
-                                        {customStartDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                        {draftStartDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                                     </Text>
                                 </TouchableOpacity>
                                 <Ionicons name="arrow-forward" size={18} color={colors.textMuted} style={{ marginHorizontal: 8 }} />
@@ -440,7 +483,7 @@ export default function DashboardScreen({ route, navigation }) {
                                 >
                                     <Text style={[styles.dateCardLabel, { color: colors.textMuted }]}>End Date</Text>
                                     <Text style={[styles.dateCardValue, { color: colors.text }]}>
-                                        {customEndDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                        {draftEndDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                                     </Text>
                                 </TouchableOpacity>
                             </View>
@@ -449,27 +492,27 @@ export default function DashboardScreen({ route, navigation }) {
                             {activeDatePicker && (
                                 <View style={styles.datePickerWrapper}>
                                     <DateTimePicker
-                                        value={activeDatePicker === 'start' ? customStartDate : customEndDate}
+                                        value={activeDatePicker === 'start' ? draftStartDate : draftEndDate}
                                         mode="date"
                                         display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                                         maximumDate={activeDatePicker === 'start'
-                                            ? new Date(customEndDate)
+                                            ? new Date(draftEndDate)
                                             : (serverDateBounds.max || new Date())
                                         }
                                         minimumDate={activeDatePicker === 'start'
                                             ? (serverDateBounds.min || undefined)
-                                            : customStartDate
+                                            : draftStartDate
                                         }
                                         onChange={(event, selectedDate) => {
                                             if (Platform.OS === 'android') setActiveDatePicker(null);
                                             if (selectedDate) {
                                                 if (activeDatePicker === 'start') {
-                                                    setCustomStartDate(selectedDate);
-                                                    if (customEndDate < selectedDate) {
-                                                        setCustomEndDate(selectedDate);
+                                                    setDraftStartDate(selectedDate);
+                                                    if (draftEndDate < selectedDate) {
+                                                        setDraftEndDate(selectedDate);
                                                     }
                                                 } else {
-                                                    setCustomEndDate(selectedDate);
+                                                    setDraftEndDate(selectedDate);
                                                 }
                                             }
                                         }}
@@ -491,6 +534,8 @@ export default function DashboardScreen({ route, navigation }) {
                             <TouchableOpacity
                                 style={[styles.dateModalApply, { backgroundColor: colors.accent }]}
                                 onPress={() => {
+                                    setCustomStartDate(draftStartDate);
+                                    setCustomEndDate(draftEndDate);
                                     setTimeRange('custom');
                                     setShowDateModal(false);
                                     setActiveDatePicker(null);

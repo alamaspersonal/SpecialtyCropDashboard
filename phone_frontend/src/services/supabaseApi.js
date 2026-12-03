@@ -327,6 +327,9 @@ export const getStats = async (commodity) => {
         const prevShipping = calcAvg(prevWeekData, 'Shipping');
         const prevRetail = calcAvg(prevWeekData, 'Retail');
 
+        // Most recent row with a non-empty market tone comment (rows are newest first)
+        const noteRow = data.find(r => r.market_tone_comments && r.market_tone_comments.trim() !== '');
+
         // Calculate % Changes
         const calcPct = (curr, prev) => (prev && curr != null) ? ((curr - prev) / prev) * 100 : null;
 
@@ -349,16 +352,10 @@ export const getStats = async (commodity) => {
             
             spread: (currTerminal && currShipping) ? currTerminal - currShipping : null,
             
-            // Get the latest market note from the most recent data
-            market_note: (() => {
-                // Find the first non-empty market tone comment from most recent data
-                for (const row of data) {
-                    if (row.market_tone_comments && row.market_tone_comments.trim() !== '') {
-                        return row.market_tone_comments;
-                    }
-                }
-                return null;
-            })()
+            // The latest market note and the report date it came from (which
+            // can be older than `date`, the commodity's latest report).
+            market_note: noteRow ? noteRow.market_tone_comments : null,
+            market_note_date: noteRow ? noteRow.report_date : null,
         };
 
     } catch (error) {

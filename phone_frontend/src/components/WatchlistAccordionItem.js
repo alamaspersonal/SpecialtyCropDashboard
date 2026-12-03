@@ -35,7 +35,7 @@ export default function WatchlistAccordionItem({ item, expanded, onToggle, onPre
                     {stats?.market_note && (
                         <View style={[styles.marketNoteCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
                             <Text style={[styles.marketNoteLabel, { color: colors.textSecondary }]}>
-                                Latest Market Note from {stats?.date ? formatReportDate(stats.date, { month: 'long', day: 'numeric', year: 'numeric' }) : ''}
+                                Latest Market Note from {formatReportDate(stats.market_note_date || stats.date, { month: 'long', day: 'numeric', year: 'numeric' })}
                             </Text>
                             <Text style={[styles.marketNoteText, { color: colors.text }]}>
                                 {stats.market_note}

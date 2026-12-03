@@ -7,7 +7,19 @@ import { getFavorites } from '../services/favorites';
 import { getUserName, getProfileImage } from '../services/userStorage';
 import { useTheme } from '../context/ThemeContext';
 import WatchlistAccordionItem from '../components/WatchlistAccordionItem';
-import { STATIC_FILTERS } from '../constants/staticFilters';
+import { STATIC_FILTERS, FILTER_COMBOS, COMMODITY_TO_CATEGORY } from '../constants/staticFilters';
+
+// variety -> crops that report it. A variety only has prices within its crop,
+// so search results for a variety open that crop with the variety picked.
+const VARIETY_COMMODITIES = (() => {
+    const map = new Map();
+    for (const [, commodity, variety] of FILTER_COMBOS) {
+        if (!variety) continue;
+        if (!map.has(variety)) map.set(variety, new Set());
+        map.get(variety).add(commodity);
+    }
+    return map;
+})();
 
 export default function HomeScreen({ navigation }) {
     const { colors } = useTheme();
@@ -59,10 +71,11 @@ export default function HomeScreen({ navigation }) {
             .filter(c => c.toLowerCase().includes(lowerQuery))
             .map(c => ({ type: 'Commodity', name: c }));
         
-        // Search varieties
+        // Search varieties: one result per crop that reports the variety
         const varietyMatches = STATIC_FILTERS.varieties
             .filter(v => v.toLowerCase().includes(lowerQuery))
-            .map(v => ({ type: 'Variety', name: v }));
+            .flatMap(v => [...(VARIETY_COMMODITIES.get(v) || [])].sort()
+                .map(commodity => ({ type: 'Variety', name: v, commodity })));
         
         setSearchResults([...commodityMatches, ...varietyMatches].slice(0, 10));
     };
@@ -70,10 +83,12 @@ export default function HomeScreen({ navigation }) {
     const handleSelectSearchResult = (result) => {
         setSearchQuery('');
         setSearchResults([]);
-        const filters = result.type === 'Commodity' 
-            ? { commodity: result.name } 
-            : { variety: result.name };
-        navigation.navigate('Dashboard', { filters });
+        const commodity = result.type === 'Commodity' ? result.name : result.commodity;
+        const filters = { commodity, category: COMMODITY_TO_CATEGORY[commodity] || '' };
+        navigation.navigate('Dashboard', {
+            filters,
+            initialVariety: result.type === 'Variety' ? result.name : '',
+        });
     };
 
     // Dynamic styles based on theme
@@ -199,7 +214,7 @@ export default function HomeScreen({ navigation }) {
                                     style={dynamicStyles.searchResultItem}
                                     onPress={() => handleSelectSearchResult(item)}
                                 >
-                                    <Text style={[styles.searchResultType, { color: colors.textSecondary }]}>{item.type}</Text>
+                                    <Text style={[styles.searchResultType, { color: colors.textSecondary }]}>{item.type === 'Variety' ? `Variety · ${item.commodity}` : item.type}</Text>
                                     <Text style={[styles.searchResultName, { color: colors.text }]}>{item.name}</Text>
                                 </TouchableOpacity>
                             )}
@@ -222,7 +237,10 @@ export default function HomeScreen({ navigation }) {
                     <View style={styles.accordionContainer}>
                         {favorites.map((fav, index) => (
                             <WatchlistAccordionItem
-                                key={index}
+                                // Keyed by crop: each card caches its own market
+                                // note, so an index key showed a removed crop's note
+                                // on whichever crop moved into its slot.
+                                key={fav.commodity}
                                 item={fav}
                                 expanded={expandedId === index}
                                 onToggle={() => toggleExpand(index)}

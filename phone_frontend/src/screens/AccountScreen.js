@@ -12,6 +12,7 @@ export default function AccountScreen({ navigation }) {
     const [profileImage, setProfileImageState] = useState(null);
     const [isEditingName, setIsEditingName] = useState(false);
     const [tempName, setTempName] = useState('');
+    const [nameError, setNameError] = useState('');
 
     useEffect(() => {
         const loadUserData = async () => {
@@ -42,9 +43,12 @@ export default function AccountScreen({ navigation }) {
         });
 
         if (!result.canceled && result.assets[0]) {
-            const uri = result.assets[0].uri;
-            setProfileImageState(uri);
-            await setProfileImage(uri);
+            const savedUri = await setProfileImage(result.assets[0].uri);
+            if (savedUri) {
+                setProfileImageState(savedUri);
+            } else {
+                Alert.alert('Could not save photo', 'Please try picking the photo again.');
+            }
         }
     };
 
@@ -55,16 +59,22 @@ export default function AccountScreen({ navigation }) {
 
     const saveName = async () => {
         const trimmed = tempName.trim();
-        if (trimmed.length >= 2) {
-            setUserNameState(trimmed);
-            await setUserName(trimmed);
+        // Same rule as onboarding. Keep the editor open and say why, rather
+        // than closing it and silently keeping the old name.
+        if (trimmed.length < 2) {
+            setNameError('Name must be at least 2 characters');
+            return;
         }
+        setUserNameState(trimmed);
+        await setUserName(trimmed);
+        setNameError('');
         setIsEditingName(false);
     };
 
     const cancelEditing = () => {
         setIsEditingName(false);
         setTempName('');
+        setNameError('');
     };
 
     // Dynamic styles based on theme
@@ -164,11 +174,12 @@ export default function AccountScreen({ navigation }) {
 
                     {/* Editable Name */}
                     {isEditingName ? (
+                        <View style={{ alignItems: 'center' }}>
                         <View style={styles.nameEditContainer}>
                             <TextInput
                                 style={dynamicStyles.nameInput}
                                 value={tempName}
-                                onChangeText={setTempName}
+                                onChangeText={(text) => { setTempName(text); setNameError(''); }}
                                 autoFocus
                                 maxLength={30}
                                 onSubmitEditing={saveName}
@@ -181,6 +192,10 @@ export default function AccountScreen({ navigation }) {
                                     <Ionicons name="checkmark" size={20} color="#0f172a" />
                                 </TouchableOpacity>
                             </View>
+                        </View>
+                        {nameError ? (
+                            <Text style={{ color: '#ef4444', fontSize: 13, marginTop: 8 }}>{nameError}</Text>
+                        ) : null}
                         </View>
                     ) : (
                         <TouchableOpacity onPress={startEditingName} style={styles.nameContainer}>

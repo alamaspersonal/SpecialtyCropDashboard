@@ -84,7 +84,9 @@ function aggregatePoints(entries) {
 // ── Hook ────────────────────────────────────────────────────────
 
 export default function usePriceTimeSeries(filters, options = {}) {
-    const { organicOnly = false, cpiAdjusted = false } = options;
+    // variety: the dashboard's top-level variety pick ('' = all), applied to
+    // every line like organicOnly.
+    const { organicOnly = false, variety = '', cpiAdjusted = false } = options;
     const commodity = filters.commodity || '';
     const district = filters.district || '';
 
@@ -196,10 +198,11 @@ export default function usePriceTimeSeries(filters, options = {}) {
             : rawData.entries.filter(e => e.date >= cutoff);
         for (const e of source) {
             if (organicOnly && e.organic !== 'yes') continue;
+            if (variety && e.variety !== variety) continue;
             out[e.market].push(e);
         }
         return out;
-    }, [isMonthly, monthlyData.entries, rawData.entries, cutoff, organicOnly]);
+    }, [isMonthly, monthlyData.entries, rawData.entries, cutoff, organicOnly, variety]);
 
     // Origins only exist on raw rows; a user's origin pick is kept for when
     // they return to 3M / 6M.
