@@ -97,14 +97,9 @@ https://github.com/[your-username]/SpecialtyCropDashboard
 ```
 
 ### Privacy Policy URL
-Host the `privacy-policy.html` file (provided below) at a stable public URL. The easiest free approach is **GitHub Pages**:
+The privacy policy is live at **https://alamaspersonal.github.io/SpecialtyCropDashboard/**. GitHub Pages serves it from `docs/index.html` on `main`, which is a copy of the root `privacy-policy.html` — edit both together.
 
-1. Create a `docs/` folder in your repo (or a separate `gh-pages` branch)
-2. Drop `privacy-policy.html` in it
-3. Enable GitHub Pages in repo Settings → Pages
-4. Your URL will be: `https://anthonylamas.github.io/SpecialtyCropDashboard/privacy-policy.html`
-
-Enter that URL in the Privacy Policy URL field in App Store Connect.
+Enter that URL in the Privacy Policy URL field in App Store Connect and in Play Console.
 
 ---
 
