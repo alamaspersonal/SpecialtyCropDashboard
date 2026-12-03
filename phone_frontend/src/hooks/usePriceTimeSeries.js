@@ -9,11 +9,14 @@
  *             the same source the web chart uses. The rollup has no origin, so
  *             the Origin filter only applies to 3M / 6M.
  *
- * Units are never mixed (see shared/priceEntries). All three lines plot one
- * unit at a time — $/lb, $/each or $/package; the most common unless the user
- * picks another. In $/lb, "All" packages average together. $/each and
- * $/package prices can't be compared across packages, so in those units each
- * line shows a single package: the user's pick, else its most-reported one.
+ * Units and packages are never mixed (see shared/priceEntries). All three
+ * lines plot one unit at a time — $/lb, $/each or $/package; the most common
+ * unless the user picks another — and each line follows a single package: the
+ * user's pick, else its most-reported one in the range. Averaging packages
+ * made a line jump whenever the mix of reported packages changed.
+ *
+ * Organic and conventional are never averaged together: organicOnly picks
+ * organic, otherwise conventional (or organic, when that's all there is).
  */
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -188,20 +191,21 @@ export default function usePriceTimeSeries(filters, options = {}) {
     }, [commodity, district, bounds.resolved, bounds.maxKey, isMonthly, cutoff, rawData.fromKey, monthlyData.loaded]);
 
     // ── Entries in the selected range, per market (organic applied) ──
-    const byMarket = useMemo(() => {
+    const { byMarket, showOrganic } = useMemo(() => {
         const out = { retail: [], terminal: [], shipping: [] };
-        if (!cutoff) return out;
+        if (!cutoff) return { byMarket: out, showOrganic: organicOnly };
         // Months count only if they start after the cutoff, so a 1Y range is
         // 12 whole months (the latest one may be partial).
         const source = isMonthly
             ? monthlyData.entries.filter(e => e.date > cutoff)
             : rawData.entries.filter(e => e.date >= cutoff);
+        const showOrganic = organicOnly || !source.some(e => e.organic !== 'yes');
         for (const e of source) {
-            if (organicOnly && e.organic !== 'yes') continue;
+            if ((e.organic === 'yes') !== showOrganic) continue;
             if (variety && e.variety !== variety) continue;
             out[e.market].push(e);
         }
-        return out;
+        return { byMarket: out, showOrganic };
     }, [isMonthly, monthlyData.entries, rawData.entries, cutoff, organicOnly, variety]);
 
     // Origins only exist on raw rows; a user's origin pick is kept for when
@@ -232,14 +236,13 @@ export default function usePriceTimeSeries(filters, options = {}) {
         ? selectedUnit
         : (unitOptions.slice().sort((a, b) => unitTally[b.key] - unitTally[a.key])[0]?.key || 'lb');
 
-    // ── Package per market: "All" only in $/lb; otherwise one package ──
+    // ── Package per market: the user's pick, else the most-reported ──
     const effectivePackages = useMemo(() => {
         const out = {};
         for (const m of MARKET_TYPES) {
             const inUnit = matchingByMarket[m].filter(e => e.basis === unit && e.count);
             const pick = selectedPackages[m];
-            if (pick && inUnit.some(e => e.package === pick)) out[m] = pick;
-            else out[m] = unit === 'lb' ? '' : mostReportedPackage(inUnit);
+            out[m] = pick && inUnit.some(e => e.package === pick) ? pick : mostReportedPackage(inUnit);
         }
         return out;
     }, [matchingByMarket, unit, selectedPackages]);
@@ -267,9 +270,8 @@ export default function usePriceTimeSeries(filters, options = {}) {
                 varietiesWithData: new Set(getUnique(forVarieties, 'variety')),
                 packagesWithData:  new Set(getUnique(forPackages,  'package')),
                 originsWithData:   new Set(getUnique(forOrigins,   'origin')),
-                // $/each and $/package prices differ per package, so those
-                // units always show one package rather than "All".
-                allowAllPackages: unit === 'lb',
+                // Each line is one package; there is no averaged "All".
+                allowAllPackages: false,
             };
         }
         return opts;
@@ -282,7 +284,7 @@ export default function usePriceTimeSeries(filters, options = {}) {
         for (const m of MARKET_TYPES) {
             const pkg = effectivePackages[m];
             const points = aggregatePoints(matchingByMarket[m].filter(e =>
-                e.basis === unit && e.count && (!pkg || e.package === pkg)));
+                e.basis === unit && e.count && e.package === pkg));
             out[m] = cpiActive
                 ? points.map(p => ({ ...p, price: adjustToCurrent(p.price, p.date) }))
                 : points;
@@ -305,6 +307,7 @@ export default function usePriceTimeSeries(filters, options = {}) {
     return {
         series,
         cpiActive,
+        showOrganic,       // lines show organic (true) or conventional reports
         unit,              // 'lb' | 'unit' | 'pkg' — shared by all three lines
         unitOptions,       // PRICE_UNITS entries that have data
         granularity: isMonthly ? 'month' : 'day',

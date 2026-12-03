@@ -52,7 +52,7 @@ function ChartTooltip({ active, payload, label, visible, fmtDate }) {
 export default function PriceOverTimeChart({ filters, organicOnly }) {
     const {
         series, loading, error,
-        packageOptions, selectedPackage,
+        packageOptions, selectedPackage, linePackages,
         unitOptions, unit, unitGaps,
         selectedRange, availableRanges, granularity,
         cpiAdjusted, exportPlan, actions,
@@ -286,6 +286,14 @@ export default function PriceOverTimeChart({ filters, organicOnly }) {
                         );
                     })}
                 </div>
+
+                {/* Each line is one package, never a blend — name them */}
+                {!loading && !error && !selectedPackage && MARKETS.some(m => linePackages[m.key]) && (
+                    <p className="mt-2 text-center text-xs text-[var(--color-text-muted)]">
+                        {organicOnly ? 'Organic' : 'Conventional'} · most-reported package per line:{' '}
+                        {MARKETS.filter(m => linePackages[m.key]).map(m => `${m.label}: ${linePackages[m.key]}`).join(' · ')}
+                    </p>
+                )}
 
                 {/* Markets with prices in this range, but none in the selected unit */}
                 {!loading && !error && Object.keys(unitGaps).length > 0 && (

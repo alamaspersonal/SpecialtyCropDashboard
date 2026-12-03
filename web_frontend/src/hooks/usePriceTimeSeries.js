@@ -12,6 +12,12 @@
  * rollup uses. All three market lines plot one basis at a time (the one with
  * the most rows unless the user picks another), so they stay comparable.
  *
+ * Packages are never averaged together either: each line follows one package —
+ * the picked one, else that market's most-reported package in the range. A
+ * blend of package sizes moved whenever the mix of reported packages changed.
+ * Organic and conventional reports are never mixed: organicOnly picks organic,
+ * otherwise conventional.
+ *
  * `exportPlan` describes the raw rows behind the current view (same range,
  * filters and package, every unit) for the raw CSV export.
  *
@@ -110,7 +116,7 @@ export default function usePriceTimeSeries(filters, options = {}) {
     const serverFilters = useMemo(() => ({
         district: filters?.district || undefined,
         variety: filters?.variety || undefined,
-        organic: organicOnly ? 'yes' : undefined,
+        organic: organicOnly ? 'yes' : 'conventional',
     }), [filters?.district, filters?.variety, organicOnly]);
 
     const [selectedRange, setSelectedRange] = useState('3M');
@@ -203,11 +209,28 @@ export default function usePriceTimeSeries(filters, options = {}) {
         return gaps;
     }, [marketTally, unit]);
 
+    // The package each line follows: the pick, else the market's most-reported
+    // package in this unit and range.
+    const linePackages = useMemo(() => {
+        const counts = Object.fromEntries(MARKET_TYPES.map(m => [m, new Map()]));
+        for (const e of rangeEntries) {
+            if (e.basis !== unit || !e.count) continue;
+            counts[e.market].set(e.package, (counts[e.market].get(e.package) || 0) + e.count);
+        }
+        const out = {};
+        for (const m of MARKET_TYPES) {
+            if (pkg) { out[m] = counts[m].has(pkg) ? pkg : null; continue; }
+            out[m] = [...counts[m].entries()]
+                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
+        }
+        return out;
+    }, [rangeEntries, unit, pkg]);
+
     const series = useMemo(() => {
         const buckets = Object.fromEntries(MARKET_TYPES.map(m => [m, new Map()]));
         for (const e of rangeEntries) {
             if (e.basis !== unit || !e.count) continue;
-            if (pkg && e.package !== pkg) continue;
+            if (e.package !== linePackages[e.market]) continue;
             const b = buckets[e.market].get(e.date) || { sum: 0, count: 0 };
             b.sum += e.sum;
             b.count += e.count;
@@ -224,7 +247,7 @@ export default function usePriceTimeSeries(filters, options = {}) {
                 : points;
         }
         return out;
-    }, [rangeEntries, unit, pkg, cpiAdjusted]);
+    }, [rangeEntries, unit, linePackages, cpiAdjusted]);
 
     // Raw rows per UTC month for the export: one window per month that has
     // rows (so a filtered export never scans months it has nothing in), the
@@ -258,6 +281,7 @@ export default function usePriceTimeSeries(filters, options = {}) {
         error: boundsQuery.error || activeQuery.error || null,
         packageOptions,
         selectedPackage: pkg,
+        linePackages,      // { retail, terminal, shipping }: the package each line shows
         unitOptions,
         unit,
         unitGaps,

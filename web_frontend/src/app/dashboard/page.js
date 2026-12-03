@@ -77,6 +77,12 @@ function DashboardContent() {
     const [shippingVar, setShippingVar] = useState('');
     const [retailVar, setRetailVar] = useState('');
 
+    // Conventional and organic prices are shown apart, never averaged together.
+    // Starts from the URL's organic=yes (set by the filters page).
+    const organicParam = searchParams.get('organic') === 'yes';
+    const [organicOnly, setOrganicOnly] = useState(organicParam);
+    useEffect(() => { setOrganicOnly(organicParam); }, [organicParam]);
+
     // UI State
     // 'overview' (waterfall) | 'compare' (price bridge) | 'timeseries' (price over time)
     const [viewMode, setViewMode] = useState('overview');
@@ -158,13 +164,18 @@ function DashboardContent() {
         }
     };
 
+    const hasOrganicData = useMemo(() => priceData.some(d => d.organic === 'yes'), [priceData]);
+    const hasConventionalData = useMemo(() => priceData.some(d => d.organic !== 'yes'), [priceData]);
+    // Organic when picked — or when it's all these reports have.
+    const showOrganic = organicOnly || (hasOrganicData && !hasConventionalData);
+
     // Pure helper functions
     const getBaseData = useCallback((type) => {
         return priceData.filter(d => {
             const mt = (d.market_type || '').toLowerCase();
-            return mt.includes(type);
+            return mt.includes(type) && (d.organic === 'yes') === showOrganic;
         });
-    }, [priceData]);
+    }, [priceData, showOrganic]);
 
     const getUnique = (arr, field) => [...new Set(arr.map(d => d[field]).filter(Boolean))].sort();
 
@@ -185,6 +196,37 @@ function DashboardContent() {
             .filter(v => v != null && !isNaN(v) && v > 0);
         if (vals.length === 0) return null;
         return vals.reduce((a, b) => a + b, 0) / vals.length;
+    };
+
+    // A row's price and unit — the same rule as the monthly rollup and the
+    // chart: $/lb when the package weight is known, else $/each, else $/package.
+    const rowPrice = (r) => {
+        const ok = (v) => v != null && !isNaN(v) && Number(v) > 0;
+        if (ok(r.price_per_lb)) return { basis: 'lb', price: Number(r.price_per_lb) };
+        if (ok(r.price_per_unit)) return { basis: 'unit', price: Number(r.price_per_unit) };
+        const pkgPrice = r.price_avg ?? ((r.low_price || 0) + (r.high_price || 0)) / 2;
+        if (ok(pkgPrice)) return { basis: 'pkg', price: Number(pkgPrice) };
+        return null;
+    };
+
+    // Average price per package. Packages are never averaged together: small
+    // packs cost far more per pound than bulk ones, so a blend mostly measured
+    // which packages happened to be reported. Most-reported first.
+    const packagePrices = (rows) => {
+        const groups = new Map();
+        for (const r of rows) {
+            const p = rowPrice(r);
+            if (!p) continue;
+            const key = `${p.basis}:${r.package || ''}`;
+            const g = groups.get(key) || { package: r.package || '', basis: p.basis, sum: 0, count: 0 };
+            g.sum += p.price;
+            g.count += 1;
+            groups.set(key, g);
+        }
+        return [...groups.values()]
+            .map(g => ({ ...g, avg: g.sum / g.count }))
+            .sort((a, b) => b.count - a.count || (a.basis === 'lb' ? -1 : b.basis === 'lb' ? 1 : 0)
+                || a.package.localeCompare(b.package));
     };
 
     const getDateRangeFromData = (data) => {
@@ -306,18 +348,37 @@ function DashboardContent() {
 
         const hierarchy = buildBreakdownHierarchy(base);
 
+        // The headline is one real package: the picked one, else the
+        // most-reported one in this range (the standard package).
+        const groups = packagePrices(filtered);
+        const lead = groups[0] || null;
+        const headlinePkg = pkg || (lead ? lead.package : '');
+        const headlineRows = (pkg || lead) ? filtered.filter(d => (d.package || '') === headlinePkg) : [];
+        const sameUnit = lead ? groups.filter(g => g.basis === lead.basis) : [];
+        const headline = {
+            package: headlinePkg,
+            isStandard: !pkg && groups.length > 1,
+            count: lead ? lead.count : 0,
+            pricedCount: groups.reduce((n, g) => n + g.count, 0),
+            spread: !pkg && sameUnit.length >= 2
+                ? { min: Math.min(...sameUnit.map(g => g.avg)), max: Math.max(...sameUnit.map(g => g.avg)), count: sameUnit.length, basis: lead.basis }
+                : null,
+        };
+        const perLb = calcAvgField(headlineRows, 'price_per_lb');
+
         return {
+            headline,
             packageData: { options: pkgOptions, selected: pkg },
             originData: { options: orgOptions, selected: org },
             districtData: { options: distOptions, selected: dist },
             varietyData: { options: vtyOptions, selected: vty },
             filtered,
-            stats: calcAvgPrice(filtered),
+            stats: calcAvgPrice(headlineRows),
             normalized: {
-                pricePerLb: calcAvgField(filtered, 'price_per_lb'),
-                pricePerUnit: calcAvgField(filtered, 'price_per_unit'),
+                pricePerLb: perLb,
+                pricePerUnit: perLb == null ? calcAvgField(headlineRows, 'price_per_unit') : null,
             },
-            weightData: lookupWeight(pkg, filtered),
+            weightData: lookupWeight(headlinePkg, headlineRows),
             dateRanges: getDateRangeFromData(filtered),
             reportCounts: filtered.length,
             breakdownData: { hierarchy },
@@ -347,6 +408,7 @@ function DashboardContent() {
     const dateRanges = { terminal: terminalMemo.dateRanges, shipping: shippingMemo.dateRanges, retail: retailMemo.dateRanges };
     const reportCounts = { terminal: terminalMemo.reportCounts, shipping: shippingMemo.reportCounts, retail: retailMemo.reportCounts };
     const filteredDataByType = { terminal: terminalMemo.filtered, shipping: shippingMemo.filtered, retail: retailMemo.filtered };
+    const headlineData = { terminal: terminalMemo.headline, shipping: shippingMemo.headline, retail: retailMemo.headline };
     const breakdownData = { terminal: terminalMemo.breakdownData, shipping: shippingMemo.breakdownData, retail: retailMemo.breakdownData };
 
     const updateFilter = (type, changedKey, newVal) => {
@@ -497,6 +559,31 @@ function DashboardContent() {
                         onClose={() => setShowFilters(false)} 
                     />
 
+                    {/* Conventional | Organic — never averaged together */}
+                    {viewMode !== 'compare' && (
+                        <div className="mb-4 flex gap-1 rounded-xl bg-[var(--color-surface-elevated)] p-1 w-fit">
+                            {[
+                                { label: 'Conventional', organic: false, enabled: hasConventionalData || viewMode === 'timeseries' },
+                                { label: hasOrganicData || viewMode === 'timeseries' || loading ? 'Organic' : 'Organic (none)', organic: true, enabled: hasOrganicData || viewMode === 'timeseries' },
+                            ].map(choice => {
+                                const active = (viewMode === 'timeseries' ? organicOnly : showOrganic) === choice.organic;
+                                return (
+                                    <button
+                                        key={choice.label}
+                                        disabled={!choice.enabled || active}
+                                        onClick={() => setOrganicOnly(choice.organic)}
+                                        className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors
+                                            ${active ? 'bg-[var(--color-surface)] text-[var(--color-text-primary)] shadow-sm'
+                                                : choice.enabled ? 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
+                                                : 'text-[var(--color-text-muted)] opacity-50 cursor-not-allowed'}`}
+                                    >
+                                        {choice.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+
                     {/* Time Range Selector — drives the waterfall fetch only; the
                         price-over-time chart has its own range presets. */}
                     {viewMode === 'overview' && (
@@ -622,7 +709,7 @@ function DashboardContent() {
                                                 </div>
                                                 <PriceOverTimeChart
                                                     filters={{ commodity, category, variety, district }}
-                                                    organicOnly={searchParams.get('organic') === 'yes'}
+                                                    organicOnly={organicOnly}
                                                 />
                                             </motion.section>
                                         ) : (
@@ -658,6 +745,7 @@ function DashboardContent() {
                                                     dateRanges={dateRanges}
                                                     reportCounts={reportCounts}
                                                     breakdownData={breakdownData}
+                                                    headlineData={headlineData}
                                                 />
                                             </motion.section>
                                         )}

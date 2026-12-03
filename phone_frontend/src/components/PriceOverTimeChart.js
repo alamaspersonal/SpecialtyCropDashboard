@@ -235,6 +235,7 @@ export default function PriceOverTimeChart({ filters, organicOnly, selectedVarie
         dateSpan,
         actions,
         cpiActive,
+        showOrganic,
         unit,
         unitOptions,
         granularity,
@@ -593,10 +594,10 @@ export default function PriceOverTimeChart({ filters, organicOnly, selectedVarie
                 {/* The Prices view's filters apply here too, but their controls
                     aren't shown in this view, so name them. */}
                 {selectedVariety ? ` · ${selectedVariety}` : ''}
-                {organicOnly ? ' · Organic only' : ''}
+                {showOrganic ? ' · Organic' : ' · Conventional'}
                 {granularity === 'month' ? ' · Monthly averages' : ''}
                 {cpiActive ? ' · Inflation-adjusted' : ''}
-                {unit !== 'lb' ? ' · One package per line' : ''}
+                {' · One package per line'}
             </Text>
 
             {/* Chart with touch overlay for tooltip */}

@@ -10,22 +10,29 @@
  * origin column, so the Origin filter is unavailable) and only the partial
  * months at either end are fetched raw.
  *
- * Prices never mix units (see shared/priceEntries): each bar shows one $/lb
- * average across every package with a known weight, plus a separate price for
- * each package sold per each or per package.
+ * Prices never mix packages (see shared/priceEntries). Each card leads with
+ * one standard package — the most-reported one across the whole loaded window
+ * (90 days for the presets, the chosen range for a custom one), so it stays
+ * put between Daily / 7 Days / 30 Days — and lists the other packages under
+ * it. Every % change compares a package with itself in the prior period.
+ *
+ * Organic and conventional reports are never averaged together either:
+ * organicOnly picks organic, otherwise conventional. A crop whose loaded
+ * reports are all organic shows them (see hasConventionalData).
  *
  * Each instance of this hook runs independently.
  *
  * @param {Object} filters       - Top-level filters { commodity, district, ... }
  * @param {string} timeRange     - 'daily' | '7day' | '30day' | 'custom'
  * @param {Object} options       - { customStartDate, customEndDate, organicOnly, selectedVariety, cpiAdjusted }
+ *                                 organicOnly: true = organic reports, false = conventional
  */
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getDateRange, getPricesByDateRange, countPricesByDateRange, getMonthlyPriceRollup } from '../services/api';
 import { adjustToCurrent } from '../shared/cpiAdjust';
 import { addDaysToKey, keyToLocalDate, localDateToKey, toDateKey } from '../shared/dates';
-import { entryFromRow, entryFromRollup, groupPrices, nextMonthStartKey } from '../shared/priceEntries';
+import { entryFromRow, entryFromRollup, groupPrices, nextMonthStartKey, standardPackageKey, withHeadline } from '../shared/priceEntries';
 
 const MARKET_TYPES = ['terminal', 'shipping', 'retail'];
 const EMPTY_BY_TYPE = { terminal: '', shipping: '', retail: '' };
@@ -215,16 +222,21 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
         return () => { cancelled = true; };
     }, [filters.commodity, filters.district, fetchRangeKey, serverDateBounds.resolved]);
 
+    const hasOrganicData = useMemo(() => entries.some(e => e.organic === 'yes'), [entries]);
+    const hasConventionalData = useMemo(() => entries.some(e => e.organic !== 'yes'), [entries]);
+    // Conventional unless organic is picked — or is all there is.
+    const showOrganic = organicOnly || (hasOrganicData && !hasConventionalData);
+
     // ── Entries per market type, then organic / top-level variety applied ──
     const baseByMarket = useMemo(() => {
         const out = { terminal: [], shipping: [], retail: [] };
         for (const e of entries) {
-            if (organicOnly && e.organic !== 'yes') continue;
+            if ((e.organic === 'yes') !== showOrganic) continue;
             if (selectedVariety && e.variety !== selectedVariety) continue;
             out[e.market].push(e);
         }
         return out;
-    }, [entries, organicOnly, selectedVariety]);
+    }, [entries, showOrganic, selectedVariety]);
 
     // ── Cascading sub-filter options ──
     // Each dimension's options come from rows matching the *other* selections.
@@ -312,13 +324,15 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
                 (!selectedVarieties[m] || d.variety === selectedVarieties[m]));
             const { current, prior } = partition(filtered);
             const priorByKey = new Map(groupPrices(prior, factorFor).map(g => [g.key, g]));
+            // Standard package from the whole window, not just this period
+            const { groups, isStandard, spread } = withHeadline(
+                groupPrices(current, factorFor), standardPackageKey(filtered));
             markets[m] = {
-                // Each price compares with the same unit (and package, for
-                // $/each and $/package) in the prior period.
-                groups: groupPrices(current, factorFor).map(g => ({
-                    ...g,
-                    priorAvg: priorByKey.get(g.key)?.avg ?? null,
-                })),
+                // Each package compares with itself in the prior period, so a
+                // change in which packages were reported can't move a price.
+                groups: groups.map(g => ({ ...g, priorAvg: priorByKey.get(g.key)?.avg ?? null })),
+                isStandard,
+                spread,
                 dateRange: spanOf(current),
                 priorDateRange: spanOf(prior),
                 reportCount: current.reduce((s, e) => s + e.rows, 0),
@@ -338,7 +352,6 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
     ]);
 
     const varietyOptions = useMemo(() => getUnique(entries, 'variety'), [entries]);
-    const hasOrganicData = useMemo(() => entries.some(e => e.organic === 'yes'), [entries]);
     const optionsFor = (key) => ({
         terminal: subFilterOptions.terminal[key],
         shipping: subFilterOptions.shipping[key],
@@ -381,6 +394,8 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
         // Top-level filter options
         varietyOptions,
         hasOrganicData,
+        hasConventionalData,
+        showOrganic,       // what the cards show: organic (true) or conventional
 
         // Server date bounds (for custom date picker)
         serverDateBounds,

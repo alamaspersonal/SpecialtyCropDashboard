@@ -213,10 +213,13 @@ async function fetchAllPages(buildQuery, { maxRows = 100000 } = {}) {
     return (first.data || []).concat(...pages);
 }
 
-// Server-side filters shared by every time-series query.
+// Server-side filters shared by every time-series query. organic: 'yes' for
+// organic reports, 'conventional' for everything else (organic is 'no', '' or
+// null on those rows).
 function applySeriesFilters(query, { district, organic, variety } = {}) {
     if (district) query = query.eq('district', district);
-    if (organic) query = query.eq('organic', organic);
+    if (organic === 'conventional') query = query.or('organic.is.null,organic.neq.yes');
+    else if (organic) query = query.eq('organic', organic);
     if (variety) query = query.eq('variety', variety);
     return query;
 }

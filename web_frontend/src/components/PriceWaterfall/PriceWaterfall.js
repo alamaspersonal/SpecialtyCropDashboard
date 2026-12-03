@@ -95,6 +95,7 @@ function PriceBlock({
     dateRange,
     reportCount,
     hierarchy,
+    headline,
 }) {
     const formatPrice = (val) => {
         if (val == null || isNaN(val)) return '—';
@@ -112,11 +113,10 @@ function PriceBlock({
 
     const priceValue = avgPrice != null && !isNaN(avgPrice) ? Number(avgPrice) : null;
 
-    // Headline is the backend-computed price/lb and/or price/unit (averaged per row,
-    // so it stays comparable across mixed packages). Which one(s) show is driven by
-    // the package: weight packages -> /lb, count packages -> /unit, both -> both.
-    // Falls back to deriving from the selected package weight for any rows the
-    // backfill hasn't reached yet.
+    // The headline is one package's price (the picked package, else the
+    // most-reported one) — packages are never averaged together. $/lb when the
+    // package weight is known, else $/unit. Falls back to deriving from the
+    // package weight for any rows the backfill hasn't reached yet.
     const perLb = (pricePerLb != null && !isNaN(pricePerLb)) ? Number(pricePerLb)
         : (priceValue != null && weightLbs > 0 ? priceValue / weightLbs : null);
     // $/unit only when there's no weight — a weight-based pack shows $/lb, never a
@@ -156,16 +156,31 @@ function PriceBlock({
                                 ))}
                             </div>
                             <p className="text-xs text-[var(--color-text-muted)] mt-1">
-                                {formatPrice(avgPrice)} avg package price
+                                {formatPrice(avgPrice)} per package
                             </p>
                         </>
                     ) : (
                         <>
-                            <p className="text-xs text-[var(--color-text-muted)] mb-0.5">Avg Package Price</p>
+                            <p className="text-xs text-[var(--color-text-muted)] mb-0.5">Package Price</p>
                             <span className="text-2xl font-bold text-[var(--color-text-primary)]">
                                 {formatPrice(avgPrice)}
                             </span>
                         </>
+                    )}
+                    {headline && !selectedPackage && priceValue != null && (
+                        <p className="text-xs font-medium text-[var(--color-text-secondary)] mt-1">
+                            {/* Labelled: some package names read like units ("Each", "Per Lb") */}
+                            {headline.package ? `Package: ${headline.package}` : 'Package not listed'}
+                            {headline.isStandard && (
+                                <span className="font-normal text-[var(--color-text-muted)]"> · most-reported package</span>
+                            )}
+                        </p>
+                    )}
+                    {headline?.spread && (
+                        <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                            {headline.spread.count} packages range {formatPrice(headline.spread.min)}–{formatPrice(headline.spread.max)}
+                            {{ lb: '/lb', unit: '/unit', pkg: '/package' }[headline.spread.basis]} · see breakdown below
+                        </p>
                     )}
                 </div>
 
@@ -174,7 +189,11 @@ function PriceBlock({
                     <p className="text-xs text-[var(--color-text-muted)]">
                         {formatDate(dateRange.start)} — {formatDate(dateRange.end)}
                         {reportCount > 0 && (
-                            <span className="ml-1 font-medium text-[var(--color-text-secondary)]">· {reportCount} reports</span>
+                            <span className="ml-1 font-medium text-[var(--color-text-secondary)]">
+                                · {headline?.isStandard
+                                    ? `${headline.count} of ${headline.pricedCount} priced reports are this package`
+                                    : `${reportCount} reports`}
+                            </span>
                         )}
                     </p>
                 )}
@@ -216,6 +235,7 @@ export default function PriceWaterfall({
     dateRanges,
     reportCounts,
     breakdownData,
+    headlineData,
 }) {
     // Order: Shipping first (left-most card / bottom bar), then Terminal, then Retail.
     const blocks = [
@@ -325,6 +345,7 @@ export default function PriceWaterfall({
                         dateRange={dateRanges?.[b.key]}
                         reportCount={reportCounts?.[b.key]}
                         hierarchy={breakdownData?.[b.key]?.hierarchy}
+                        headline={headlineData?.[b.key]}
                     />
                 ))}
             </div>

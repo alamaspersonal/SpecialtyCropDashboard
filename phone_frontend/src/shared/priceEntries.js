@@ -9,9 +9,13 @@
  *   'pkg'  else price_avg        — price per package, no weight or count known
  *   'none' no price at all
  *
- * Units are never averaged together. $/lb prices are comparable across
- * package sizes, so they average together; $/each and $/package prices stay
- * separate per package (see groupPrices).
+ * Packages are never averaged together, even in $/lb. Small packs cost far
+ * more per pound than bulk ones (Terminal strawberries: 4-lb flats ~$9/lb,
+ * 8-lb flats ~$4/lb), so a blended average mostly measured which packages
+ * happened to be reported, and its day-to-day "changes" were often just the
+ * package mix shifting. Instead each package is priced on its own and one
+ * real package — the most-reported one — leads (see groupPrices,
+ * standardPackageKey).
  */
 
 import { toDateKey, addDaysToKey } from './dates';
@@ -106,23 +110,26 @@ export function entryFromRollup(row, clip = {}) {
     };
 }
 
+/** Group key for an entry: its price unit plus its package. */
+export const packageKey = (e) => `${e.basis}:${e.package}`;
+
 /**
- * Average prices without mixing units: every $/lb price averages together;
- * $/each and $/package prices are grouped per package. `factorFor(entry)`
- * optionally scales each entry (CPI adjustment).
+ * Average prices per package (and unit) — never across packages.
+ * `factorFor(entry)` optionally scales each entry (CPI adjustment).
  *
- * Returns [{ key, basis, packages, avg, count, packageAvg }], $/lb first, then
- * the most-reported. packageAvg (average package price) is only set when every
- * price in the group came with one, i.e. from raw rows.
+ * Returns [{ key, basis, packages, avg, count, packageAvg }], most-reported
+ * first. packages is the one package name ([] when the report gave none).
+ * packageAvg (average package price) is only set when every price in the
+ * group came with one, i.e. from raw rows.
  */
 export function groupPrices(entries, factorFor = null) {
     const groups = new Map();
     for (const e of entries) {
         if (!e.count || e.basis === 'none') continue;
-        const key = e.basis === 'lb' ? 'lb' : `${e.basis}:${e.package}`;
+        const key = packageKey(e);
         let g = groups.get(key);
         if (!g) {
-            g = { key, basis: e.basis, packages: new Set(), sum: 0, count: 0, pkgSum: 0, pkgCount: 0 };
+            g = { key, basis: e.basis, pkg: e.package, sum: 0, count: 0, pkgSum: 0, pkgCount: 0 };
             groups.set(key, g);
         }
         const f = factorFor ? factorFor(e) : 1;
@@ -130,19 +137,55 @@ export function groupPrices(entries, factorFor = null) {
         g.count += e.count;
         g.pkgSum += e.pkgSum * f;
         g.pkgCount += e.pkgCount;
-        if (e.package) g.packages.add(e.package);
     }
     return [...groups.values()]
         .map(g => ({
             key: g.key,
             basis: g.basis,
-            packages: [...g.packages].sort(),
+            packages: g.pkg ? [g.pkg] : [],
             avg: g.sum / g.count,
             count: g.count,
             packageAvg: g.pkgCount === g.count ? g.pkgSum / g.pkgCount : null,
         }))
-        .sort((a, b) =>
-            (b.basis === 'lb') - (a.basis === 'lb') ||
-            b.count - a.count ||
-            (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+        .sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
+/**
+ * The standard package: the one with the most priced reports in `entries`
+ * (ties: $/lb first, then alphabetical). Callers pass a whole loaded window
+ * rather than a single day, so it doesn't change from day to day. null when
+ * nothing is priced.
+ */
+export function standardPackageKey(entries) {
+    const counts = new Map();
+    for (const e of entries) {
+        if (!e.count || e.basis === 'none') continue;
+        const key = packageKey(e);
+        counts.set(key, (counts.get(key) || 0) + e.count);
+    }
+    let best = null;
+    let bestCount = 0;
+    for (const [key, count] of counts) {
+        const better = count > bestCount || (count === bestCount && (
+            (key.startsWith('lb:') && !best.startsWith('lb:')) ||
+            (key.startsWith('lb:') === best.startsWith('lb:') && key < best)));
+        if (better) { best = key; bestCount = count; }
+    }
+    return best;
+}
+
+/**
+ * Groups with the headline first: the standard package when it has prices in
+ * these groups, else the most-reported one. Also the price spread across
+ * packages in the headline's unit ({ min, max, count }, null under 2).
+ */
+export function withHeadline(groups, standardKey) {
+    const i = groups.findIndex(g => g.key === standardKey);
+    const ordered = i > 0 ? [groups[i], ...groups.slice(0, i), ...groups.slice(i + 1)] : groups;
+    const headline = ordered[0];
+    const sameUnit = headline ? ordered.filter(g => g.basis === headline.basis) : [];
+    const spread = sameUnit.length >= 2
+        ? { min: Math.min(...sameUnit.map(g => g.avg)), max: Math.max(...sameUnit.map(g => g.avg)), count: sameUnit.length }
+        : null;
+    return { groups: ordered, isStandard: !!headline && headline.key === standardKey, spread };
 }

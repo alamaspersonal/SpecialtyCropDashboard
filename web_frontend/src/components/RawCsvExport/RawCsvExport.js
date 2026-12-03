@@ -23,7 +23,7 @@ const slug = (s) => String(s).replace(/[^a-z0-9-]+/gi, '_').replace(/^_+|_+$/g, 
 // e.g. Apples_Gala_organic_2005-01_2026-10_raw.csv
 function exportFilename(commodity, plan) {
     const f = plan.filters;
-    return [commodity, f.variety, f.district, f.organic === 'yes' && 'organic', f.package, plan.from, plan.to, 'raw']
+    return [commodity, f.variety, f.district, f.organic === 'yes' && 'organic', f.organic === 'conventional' && 'conventional', f.package, plan.from, plan.to, 'raw']
         .filter(Boolean).map(slug).join('_') + '.csv';
 }
 

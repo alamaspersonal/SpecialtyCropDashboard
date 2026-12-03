@@ -73,6 +73,8 @@ export default function DashboardScreen({ route, navigation }) {
         marketVarietyOptions,
         varietyOptions,
         hasOrganicData,
+        hasConventionalData,
+        showOrganic,
         serverDateBounds,
         actions,
     } = hookData;
@@ -98,10 +100,14 @@ export default function DashboardScreen({ route, navigation }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [serverDateBounds.resolved, serverDateBounds.maxKey]);
 
-    // Organic stays switchable while it's on, even when these reports have no
-    // organic rows — otherwise an Organic pick from Filters hid every price
-    // behind a disabled checkbox.
-    const canToggleOrganic = hasOrganicData || organicOnly;
+    // Conventional and organic prices are shown apart, never averaged
+    // together. A side with no loaded reports can't be picked (an Organic pick
+    // from Filters on a crop with none still shows, with Conventional enabled
+    // to switch back).
+    const organicChoices = [
+        { key: 'conventional', label: 'Conventional', organic: false, enabled: hasConventionalData },
+        { key: 'organic', label: hasOrganicData ? 'Organic' : 'Organic (none)', organic: true, enabled: hasOrganicData },
+    ];
 
     const openDateModal = () => {
         setDraftStartDate(customStartDate);
@@ -185,33 +191,28 @@ export default function DashboardScreen({ route, navigation }) {
                                     <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
                                 </TouchableOpacity>
 
-                                {/* Organic Checkbox */}
-                                <TouchableOpacity
-                                    style={[
-                                        styles.organicCheckbox,
-                                        {
-                                            backgroundColor: organicOnly ? '#dcfce7' : colors.surfaceElevated,
-                                            opacity: canToggleOrganic ? 1 : 0.5
-                                        }
-                                    ]}
-                                    onPress={() => canToggleOrganic && setOrganicOnly(!organicOnly)}
-                                    disabled={!canToggleOrganic}
-                                    activeOpacity={canToggleOrganic ? 0.7 : 1}
-                                >
-                                    <View style={[
-                                        styles.checkbox,
-                                        organicOnly && styles.checkboxChecked,
-                                        !canToggleOrganic && styles.checkboxDisabled
-                                    ]}>
-                                        {organicOnly && <Ionicons name="checkmark" size={14} color="white" />}
-                                    </View>
-                                    <Text style={[
-                                        styles.organicLabel,
-                                        { color: !canToggleOrganic ? colors.textMuted : organicOnly ? '#166534' : colors.text }
-                                    ]}>
-                                        {hasOrganicData ? 'Organic Only' : 'Organic Only (No Data)'}
-                                    </Text>
-                                </TouchableOpacity>
+                                {/* Conventional | Organic */}
+                                <View style={[styles.organicSwitch, { backgroundColor: colors.surfaceElevated }]}>
+                                    {organicChoices.map(choice => {
+                                        const active = showOrganic === choice.organic;
+                                        return (
+                                            <TouchableOpacity
+                                                key={choice.key}
+                                                style={[styles.organicOption, active && { backgroundColor: choice.organic ? '#dcfce7' : colors.surface }]}
+                                                onPress={() => choice.enabled && !active && setOrganicOnly(choice.organic)}
+                                                disabled={!choice.enabled || active}
+                                                activeOpacity={0.7}
+                                            >
+                                                <Text style={[
+                                                    styles.organicLabel,
+                                                    { color: active ? (choice.organic ? '#166534' : colors.text) : choice.enabled ? colors.textSecondary : colors.textMuted },
+                                                ]}>
+                                                    {choice.label}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
                             </>
                         )}
 
@@ -624,16 +625,8 @@ const styles = StyleSheet.create({
         paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: '#f3f4f6',
     },
     varietyItemText: { fontSize: 15, color: '#374151' },
-    organicCheckbox: {
-        flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12,
-        borderRadius: 12, marginBottom: 16,
-    },
-    checkbox: {
-        width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#22c55e',
-        marginRight: 10, justifyContent: 'center', alignItems: 'center',
-    },
-    checkboxChecked: { backgroundColor: '#22c55e', borderColor: '#22c55e' },
-    checkboxDisabled: { borderColor: '#94a3b8', backgroundColor: 'transparent' },
+    organicSwitch: { flexDirection: 'row', padding: 4, borderRadius: 12, marginBottom: 16, gap: 4 },
+    organicOption: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 9 },
     organicLabel: { fontSize: 15, fontWeight: '600' },
     dateModalContent: {
         borderRadius: 24,

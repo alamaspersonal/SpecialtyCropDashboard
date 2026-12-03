@@ -126,12 +126,13 @@ const PriceBlock = ({
     const subTextColor = isCardDark ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.8)';
     const dividerColor = isCardDark ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.2)';
 
-    // groups[0] is the headline: the $/lb average across every package with a
-    // known weight, or — when nothing is sold by weight — the most-reported
-    // package. The rest are packages priced per each / per package, which
-    // can't be averaged with other sizes, so each is listed on its own.
+    // groups[0] is the headline: one real package — the standard
+    // (most-reported) one unless a package is picked. Packages are never
+    // averaged together; the rest are listed under it, each with its own price.
     const groups = market?.groups || [];
     const [headline, ...others] = groups;
+    const spread = market?.spread;
+    const pricedCount = groups.reduce((n, g) => n + g.count, 0);
     const dateRange = market?.dateRange;
     const priorDateRange = market?.priorDateRange;
     const reportCount = market?.reportCount;
@@ -150,13 +151,16 @@ const PriceBlock = ({
         return start === end ? start : `${start} – ${end}`;
     })();
 
-    // Which packages the headline covers
+    // The package the headline price is for. Labelled, because some package
+    // names read like units ("Each", "Per Lb").
     const headlineCaption = (() => {
-        if (!headline) return null;
-        if (headline.basis === 'lb' && headline.packages.length > 1) {
-            return `Avg of ${headline.packages.length} packages`;
-        }
-        return selectedPackage ? null : headline.packages[0] || null;
+        if (!headline || selectedPackage) return null;
+        return headline.packages[0] ? `Package: ${headline.packages[0]}` : 'Package not listed';
+    })();
+    // Why this package leads, when there are others to choose from
+    const headlineNote = (() => {
+        if (!headline || selectedPackage || !others.length) return null;
+        return market?.isStandard ? 'Most-reported package' : 'Most-reported package this period';
     })();
 
     const headlineChange = (() => {
@@ -201,6 +205,11 @@ const PriceBlock = ({
                                     {headlineCaption}
                                 </Text>
                             )}
+                            {headlineNote && (
+                                <Text style={{ fontSize: 10, color: subTextColor, textAlign: 'center', marginTop: 2, opacity: 0.8 }}>
+                                    {headlineNote}
+                                </Text>
+                            )}
                             {cpiAdjusted && (
                                 <Text style={{ fontSize: 9, color: subTextColor, textAlign: 'center', marginTop: 2, opacity: 0.75 }}>
                                     Adjusted for inflation
@@ -219,18 +228,25 @@ const PriceBlock = ({
                     </Text>
                 )}
 
-                {/* Package price, for a single package priced by weight */}
-                {headline?.basis === 'lb' && headline.packages.length === 1 && headline.packageAvg != null && (
+                {/* Package price, for a package priced by weight */}
+                {headline?.basis === 'lb' && headline.packageAvg != null && (
                     <Text style={[styles.pricePerUnit, { color: subTextColor }]}>
                         ${headline.packageAvg.toFixed(2)} per package
                     </Text>
                 )}
 
-                {/* Packages priced per each / per package, kept separate */}
+                {/* How far apart package prices are, in the headline's unit */}
+                {spread && !selectedPackage && (
+                    <Text style={[styles.pricePerUnit, { color: subTextColor }]}>
+                        {spread.count} packages range ${spread.min.toFixed(2)}–${spread.max.toFixed(2)}{unitInfo(headline.basis).suffix}
+                    </Text>
+                )}
+
+                {/* Every other package, each priced on its own */}
                 {others.length > 0 && (
                     <View style={[styles.otherPrices, { borderTopColor: dividerColor }]}>
                         <Text style={[styles.otherPricesTitle, { color: subTextColor }]}>
-                            {headline.basis === 'lb' ? 'Not sold by weight' : 'Other packages'}
+                            Other packages
                         </Text>
                         {others.slice(0, MAX_OTHER_PRICES).map(g => {
                             const change = showChange ? priceChange(g.avg, g.priorAvg, isCardDark) : null;
@@ -264,9 +280,11 @@ const PriceBlock = ({
                                 {dateLabel}
                             </Text>
                         )}
-                        {reportCount != null && reportCount > 0 && (
+                        {headline && (
                             <Text style={[styles.metadataText, { color: subTextColor }]}>
-                                Based on {reportCount} report{reportCount !== 1 ? 's' : ''}
+                                {others.length
+                                    ? `${headline.count} of ${pricedCount} priced reports are this package`
+                                    : `Based on ${headline.count} report${headline.count !== 1 ? 's' : ''}`}
                             </Text>
                         )}
                     </View>
