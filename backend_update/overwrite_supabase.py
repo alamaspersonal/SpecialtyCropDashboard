@@ -202,12 +202,15 @@ def refresh_monthly_rollup(client: Client, from_date, to_date=None):
             time.sleep(wait)
 
 
-def overwrite_supabase_data(unified_crop_price_df: pd.DataFrame):
+def overwrite_supabase_data(unified_crop_price_df: pd.DataFrame, window_start):
     """
-    Main function to overwrite all data in the UnifiedCropPrice Supabase table.
+    Replace the rows of the UnifiedCropPrice Supabase table that fall in the
+    fetch window (report_date >= window_start) with the freshly fetched data.
 
     Args:
         unified_crop_price_df: DataFrame formatted for UnifiedCropPrice table
+        window_start: date the fetch window starts on. Nothing older is
+            deleted or inserted.
 
     Returns:
         bool: True if successful, False otherwise
@@ -226,13 +229,26 @@ def overwrite_supabase_data(unified_crop_price_df: pd.DataFrame):
         print("\n=== Checking schema ===")
         unified_crop_price_df = detect_new_columns(client, "UnifiedCropPrice", unified_crop_price_df)
 
-        # Delete exactly the window we are about to re-insert, derived from the
-        # data itself. Hardcoding the window here would let it drift out of sync
-        # with the fetch window in update_daily.py and leave stale duplicates
-        # behind. Historical data outside the window is preserved.
+        # Delete exactly the fetch window, then re-insert it. The window must
+        # come from the fetch, not from the data: the API filters on
+        # published_date, so a late or corrected report can carry a much older
+        # report_date. Deriving the delete from the oldest report_date once
+        # wiped two months (a Nov-published report dated Sep 1 deleted
+        # Sep 1-Nov 2, and only November came back). Rows dated before the
+        # window were stored by the earlier runs whose window covered them, so
+        # they are dropped here rather than widening the delete.
         from datetime import datetime
 
-        oldest = pd.to_datetime(unified_crop_price_df['report_date']).min().date()
+        oldest = pd.Timestamp(window_start).date()
+        dates = pd.to_datetime(unified_crop_price_df['report_date']).dt.date
+        stale = dates < oldest
+        if stale.any():
+            print(f"Skipping {int(stale.sum())} rows dated before the fetch window "
+                  f"({dates[stale].min()} .. {dates[stale].max()} < {oldest})")
+            unified_crop_price_df = unified_crop_price_df[~stale]
+        if unified_crop_price_df.empty:
+            print("✘ No rows inside the fetch window. Nothing deleted.")
+            return False
         days = max((datetime.utcnow().date() - oldest).days, 0)
 
         print(f"\n=== Deleting data window being replaced (back to {oldest}) ===")

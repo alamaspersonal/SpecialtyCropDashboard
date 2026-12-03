@@ -8,11 +8,14 @@ This script orchestrates the daily data update process:
 3. Uploads data to Supabase (overwriting existing data)
 
 Usage:
-    python update_daily.py
+    python update_daily.py             # last 30 days (what the daily workflow runs)
+    python update_daily.py --days 100  # backfill a longer window
 """
 
+import argparse
 import os
 import sys
+from datetime import datetime, timedelta
 from dotenv import load_dotenv
 
 # Load environment variables first
@@ -24,18 +27,22 @@ from format_data import load_and_format_all_data
 from overwrite_supabase import overwrite_supabase_data
 
 
-def main():
-    """Main pipeline execution."""
+def main(days=30):
+    """Main pipeline execution: replace the last `days` days of data."""
     print("=" * 60)
     print("SpecialtyCropDashboard - Daily Update Pipeline")
     print("=" * 60)
     
     # Step 1: Fetch recent data from USDA API
-    print("\n[Step 1/3] Fetching last 30 days of data from USDA API...")
+    print(f"\n[Step 1/3] Fetching last {days} days of data from USDA API...")
     print("-" * 40)
 
+    # Same start date fetch_recent_data filters published_date on. The upload
+    # replaces exactly this window, never more.
+    window_start = (datetime.now() - timedelta(days=days)).date()
+
     try:
-        reports = fetch_recent_data(REQUIRED_SLUG_IDS, days=30)
+        reports = fetch_recent_data(REQUIRED_SLUG_IDS, days=days)
         if not reports:
             print("✘ No data fetched from API. Aborting.")
             return False
@@ -65,7 +72,7 @@ def main():
     print("\n[Step 3/3] Uploading to Supabase...")
     print("-" * 40)
 
-    success = overwrite_supabase_data(unified_crop_price_df)
+    success = overwrite_supabase_data(unified_crop_price_df, window_start)
     
     if success:
         print("\n" + "=" * 60)
@@ -80,5 +87,8 @@ def main():
 
 
 if __name__ == "__main__":
-    success = main()
+    parser = argparse.ArgumentParser(description="Replace the recent window of USDA price data")
+    parser.add_argument("--days", type=int, default=30,
+                        help="Days of published reports to fetch and replace (default: 30)")
+    success = main(days=parser.parse_args().days)
     sys.exit(0 if success else 1)

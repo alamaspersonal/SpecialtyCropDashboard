@@ -79,9 +79,9 @@ npm run lint             # ESLint
 ### backend_update
 
 **Pipeline** (`update_daily.py` orchestrates):
-1. `get_recent_data.py` — fetches last 60 days from USDA MARS API (`marsapi.ams.usda.gov/services/v1.2/reports`) for configured slug IDs. Flattens nested JSON sections into flat DataFrames. Saves CSVs to `APP_CROP_DATA/`.
+1. `get_recent_data.py` — fetches the last 30 days (by published_date) from USDA MARS API (`marsapi.ams.usda.gov/services/v1.2/reports`) for configured slug IDs. Flattens nested JSON sections into flat DataFrames. Saves CSVs to `APP_CROP_DATA/`.
 2. `format_data.py` — transforms raw CSV columns to the UnifiedCropPrice schema. Normalizes categories (Vegetables/Fruits/Nuts/Potatoes & Onions/Other), title-cases commodity/variety/package, normalizes organic to yes/no, calculates `price_avg` as mean of available price fields, and derives package weight → `price_per_lb` / `price_per_unit`. Weights come only from the package name or the USDA 2023 container table in `package_units.json` — see `backend_update/PACKAGE_WEIGHTS.md` before touching weights.
-3. `overwrite_supabase.py` — clears the UnifiedCropPrice table (batch delete by ID), then batch-inserts new data (500 rows/batch). Uses `SUPABASE_SECRET_KEY` (service role key, not anon key).
+3. `overwrite_supabase.py` — deletes UnifiedCropPrice rows dated inside the fetch window (report_date >= window start, in 1-day slices), batch-inserts the new data, then refreshes the monthly rollup. The window comes from the fetch, never from the data: the API filters on published_date, so late reports can carry much older report_dates (rows dated before the window are skipped). Uses `SUPABASE_SECRET_KEY` (service role key, not anon key). Backfill a longer window with `python update_daily.py --days N`.
 
 **USDA Slug IDs**: 2306, 2307, 2308, 2309, 2390, 2391, 3324 — each represents a different USDA market report.
 
