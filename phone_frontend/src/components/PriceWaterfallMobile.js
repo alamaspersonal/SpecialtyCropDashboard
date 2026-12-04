@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { formatReportDate, localDateToKey } from '../shared/dates';
 import { unitInfo } from '../shared/priceEntries';
+import { averageNote } from '../shared/packageAverage';
+import { inflationRangeNote } from '../shared/cpiAdjust';
 
 const DropdownSelector = ({ label, options, selectedValue, onValueChange, isCardDark }) => {
     const { colors, isDark } = useTheme();
@@ -194,10 +196,12 @@ const lineName = (line) => (line.packages.length === 1
 function priceChange(avg, priorAvg, isCardDark) {
     if (avg == null || priorAvg == null || !(priorAvg > 0)) return null;
     if (avg.toFixed(2) === priorAvg.toFixed(2)) return null;
+    const percent = ((Math.abs(avg - priorAvg) / priorAvg) * 100).toFixed(0);
+    if (percent === '0') return null;   // under half a percent: no "▲0%"
     const isUp = avg > priorAvg;
     return {
         arrow: isUp ? '▲' : '▼',
-        percent: ((Math.abs(avg - priorAvg) / priorAvg) * 100).toFixed(0),
+        percent,
         color: isUp ? (isCardDark ? '#065f46' : '#a7f3d0') : (isCardDark ? '#991b1b' : '#fecaca'),
     };
 }
@@ -283,8 +287,11 @@ const PriceBlock = ({
 
     // The package(s) the headline price is for. Labelled, because some package
     // names read like units ("Each", "Per Lb").
-    const headlineCaption = headline
-        ? (isAverage ? `Average of ${headline.packages.length} packages` : `Package: ${lineName(headline)}`)
+    // An average says so next to its unit, and lists its packages below, so
+    // only a single package gets a caption.
+    const unitNote = averageNote(headline, others);
+    const headlineCaption = headline && !isAverage
+        ? `Package: ${lineName(headline)}`
         : null;
     // Why this package leads, when there are others to choose from
     const headlineNote = (() => {
@@ -324,7 +331,7 @@ const PriceBlock = ({
                     {headline ? (
                         <>
                             <Text style={[styles.priceSubLabel, { color: subTextColor }]}>
-                                {unitInfo(headline.basis).title}
+                                {unitInfo(headline.basis).title}{unitNote ? ` ${unitNote}` : ''}
                             </Text>
                             <Text style={[styles.blockPrice, { color: textColor }]}>
                                 ${headline.avg.toFixed(2)}
@@ -341,7 +348,7 @@ const PriceBlock = ({
                             )}
                             {cpiAdjusted && (
                                 <Text style={{ fontSize: 9, color: subTextColor, textAlign: 'center', marginTop: 2, opacity: 0.75 }}>
-                                    Adjusted for inflation
+                                    {inflationRangeNote(dateRange?.start, dateRange?.end)}
                                 </Text>
                             )}
                         </>

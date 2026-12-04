@@ -288,15 +288,10 @@ function DashboardContent() {
     const computeMarketData = (base, pkgSel, org, dist, vty) => {
         // Apply only the listed selections — used so each field's option list reflects
         // the OTHER active sub-filters (cascading), and to build the final filtered set.
-        // Packages aren't a filter: they pick which packages go into the price.
         const matches = (d, sel) =>
             (!sel.org || d.origin === sel.org) &&
             (!sel.dist || d.district === sel.dist) &&
             (!sel.vty || d.variety === sel.vty);
-
-        const orgOptions = getUnique(base.filter(d => matches(d, { dist, vty })), 'origin');
-        const distOptions = getUnique(base.filter(d => matches(d, { org, vty })), 'district');
-        const vtyOptions = getUnique(base.filter(d => matches(d, { org, dist })), 'variety');
 
         const filtered = base.filter(d => matches(d, { org, dist, vty }));
 
@@ -315,6 +310,14 @@ function DashboardContent() {
         const sameUnit = headline ? groups.filter(g => g.basis === headline.basis) : [];
         const selectedSet = new Set(selectedKeys);
         const keyOf = (r) => { const p = rowPrice(r); return p ? `${p.basis}:${r.package || ''}` : null; };
+
+        // Origin / district / variety options only come from reports of the
+        // packages in the price, so switching packages narrows them; the
+        // package choices are narrowed by these picks in turn (`filtered`).
+        const inPrice = base.filter(r => selectedSet.has(keyOf(r)));
+        const orgOptions = getUnique(inPrice.filter(d => matches(d, { dist, vty })), 'origin');
+        const distOptions = getUnique(inPrice.filter(d => matches(d, { org, vty })), 'district');
+        const vtyOptions = getUnique(inPrice.filter(d => matches(d, { org, dist })), 'variety');
 
         return {
             card: {

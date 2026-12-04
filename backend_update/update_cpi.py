@@ -84,7 +84,7 @@ def main():
         return
 
     # Append new lines before the closing `};`
-    new_lines = ''.join(f"  '{k}': {v},\n" for k in sorted(new_entries))
+    new_lines = ''.join(f"  '{k}': {v},\n" for k, v in sorted(new_entries.items()))
     text = text.replace('\n};\n', f'\n{new_lines}}};\n', 1)
 
     # Update CPI_BASE_KEY and CPI_BASE_VALUE to the newest available month
@@ -102,12 +102,11 @@ def main():
         f"export const CPI_BASE_VALUE = {new_base_value}",
         text,
     )
-    # Update the trailing comment that names the base period
-    text = re.sub(
-        r'(\(")[\d-]+( dollars"\)\.)',
-        rf'\g<1>{new_base}\g<2>',
-        text,
-    )
+    # Update the comments that name the base period
+    base_label = datetime.strptime(new_base, '%Y-%m').strftime('%B %Y')   # "October 2026"
+    base_short = datetime.strptime(new_base, '%Y-%m').strftime('%b %Y')   # "Oct 2026"
+    text = re.sub(r'(// Base period: ).*', rf'\g<1>{base_label} (most recent published value)', text, count=1)
+    text = re.sub(r'(\(")[^"]+( dollars"\)\.)', rf'\g<1>{base_short}\g<2>', text)
 
     write_all(text)
     print(f"Added months: {sorted(new_entries.keys())}")

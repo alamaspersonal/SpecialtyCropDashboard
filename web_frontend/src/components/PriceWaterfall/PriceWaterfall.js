@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { ChevronRight, ChevronDown, Check } from 'lucide-react';
 import FilterDropdown from '../FilterDropdown/FilterDropdown';
+import { averageNote } from '../../shared/packageAverage';
 
 const fmtNodePrice = (price) => {
     if (!price) return '—';
@@ -241,7 +242,10 @@ function PriceBlock({
                 <div>
                     {headline ? (
                         <>
-                            <p className="text-xs text-[var(--color-text-muted)] mb-0.5">{UNIT_TITLE[headline.basis]}</p>
+                            <p className="text-xs text-[var(--color-text-muted)] mb-0.5">
+                                {UNIT_TITLE[headline.basis]}
+                                {isAverage && <span> {averageNote(headline, others)}</span>}
+                            </p>
                             <span className="text-2xl font-bold text-[var(--color-text-primary)]">
                                 {money(headline.avg)}
                                 {headline.basis !== 'pkg' && (
@@ -251,13 +255,16 @@ function PriceBlock({
                             {headline.basis === 'lb' && headline.packageAvg != null && (
                                 <p className="text-xs text-[var(--color-text-muted)] mt-1">{money(headline.packageAvg)} per package</p>
                             )}
-                            <p className="text-xs font-medium text-[var(--color-text-secondary)] mt-1">
-                                {/* Labelled: some package names read like units ("Each", "Per Lb") */}
-                                {isAverage ? `Average of ${headline.packages.length} packages` : `Package: ${lineName(headline)}`}
-                                {isDefault && others.length > 0 && (
-                                    <span className="font-normal text-[var(--color-text-muted)]"> · most-reported package</span>
-                                )}
-                            </p>
+                            {/* An average says so next to its unit and lists its packages below */}
+                            {!isAverage && (
+                                <p className="text-xs font-medium text-[var(--color-text-secondary)] mt-1">
+                                    {/* Labelled: some package names read like units ("Each", "Per Lb") */}
+                                    {`Package: ${lineName(headline)}`}
+                                    {isDefault && others.length > 0 && (
+                                        <span className="font-normal text-[var(--color-text-muted)]"> · most-reported package</span>
+                                    )}
+                                </p>
+                            )}
                             {card?.spread && (
                                 <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
                                     {card.spread.count} packages range {money(card.spread.min)}–{money(card.spread.max)}{UNIT_SUFFIX[headline.basis]}
@@ -309,13 +316,13 @@ function PriceBlock({
                     />
                     {/* Variety only appears when this market spans more than one. */}
                     {varietyOptions && varietyOptions.length > 1 && (
-                        <FilterDropdown label="Variety" options={varietyOptions} value={selectedVariety} onChange={onVarietyChange} color={bg} />
+                        <FilterDropdown autoSelectSole={false} label="Variety" options={varietyOptions} value={selectedVariety} onChange={onVarietyChange} color={bg} />
                     )}
                     {originOptions && originOptions.length > 0 && (
-                        <FilterDropdown label="Origin" options={originOptions} value={selectedOrigin} onChange={onOriginChange} color={bg} />
+                        <FilterDropdown autoSelectSole={false} label="Origin" options={originOptions} value={selectedOrigin} onChange={onOriginChange} color={bg} />
                     )}
                     {districtOptions && districtOptions.length > 0 && (
-                        <FilterDropdown label="District" options={districtOptions} value={selectedDistrict} onChange={onDistrictChange} color={bg} />
+                        <FilterDropdown autoSelectSole={false} label="District" options={districtOptions} value={selectedDistrict} onChange={onDistrictChange} color={bg} />
                     )}
                 </div>
 

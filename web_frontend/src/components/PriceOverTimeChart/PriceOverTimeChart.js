@@ -17,7 +17,7 @@ import { Clock, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react';
 import usePriceTimeSeries, { PRICE_UNITS } from '../../hooks/usePriceTimeSeries';
 import FilterDropdown from '../FilterDropdown/FilterDropdown';
 import RawCsvExport from '../RawCsvExport/RawCsvExport';
-import { CPI_BASE_KEY } from '../../constants/cpiData';
+import { CPI_BASE_LABEL, inflationPointNote, inflationRangeNote } from '../../shared/cpiAdjust';
 
 const MARKETS = [
     { key: 'terminal', label: 'Terminal', color: 'var(--color-terminal)' },
@@ -27,12 +27,15 @@ const MARKETS = [
 
 // Module-scoped so it isn't re-created each render. recharts injects
 // active/payload/label; `visible` and `fmtDate` are passed explicitly.
-function ChartTooltip({ active, payload, label, visible, fmtDate }) {
+function ChartTooltip({ active, payload, label, visible, fmtDate, cpiAdjusted }) {
     if (!active || !payload || !payload.length) return null;
     return (
         <div className="glass rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 shadow-[var(--shadow-dropdown)]">
-            <p className="mb-1 text-xs font-semibold text-[var(--color-text-primary)]">{fmtDate(label)}</p>
-            <div className="space-y-0.5">
+            <p className="text-xs font-semibold text-[var(--color-text-primary)]">{fmtDate(label)}</p>
+            {cpiAdjusted && (
+                <p className="text-[10px] text-[var(--color-text-muted)]">{inflationPointNote(label)}</p>
+            )}
+            <div className="mt-1 space-y-0.5">
                 {MARKETS.filter(m => visible[m.key]).map(m => {
                     const entry = payload.find(p => p.dataKey === m.key);
                     if (!entry || entry.value == null) return null;
@@ -199,7 +202,7 @@ export default function PriceOverTimeChart({ filters, organicOnly }) {
                         {cpiAdjusted && <span className="text-[8px] text-white">✓</span>}
                     </div>
                     <span className="text-[var(--color-text-secondary)]">
-                        Inflation-adjusted{cpiAdjusted ? ` (${CPI_BASE_KEY} $)` : ''}
+                        Inflation-adjusted{cpiAdjusted ? ` (${CPI_BASE_LABEL} $)` : ''}
                     </span>
                 </label>
 
@@ -245,7 +248,7 @@ export default function PriceOverTimeChart({ filters, organicOnly }) {
                                 tickLine={false}
                                 width={56}
                             />
-                            <Tooltip content={<ChartTooltip visible={visible} fmtDate={fmtDate} />} />
+                            <Tooltip content={<ChartTooltip visible={visible} fmtDate={fmtDate} cpiAdjusted={cpiAdjusted} />} />
                             {MARKETS.filter(m => visible[m.key]).map(m => (
                                 <Line
                                     key={m.key}
@@ -261,6 +264,11 @@ export default function PriceOverTimeChart({ filters, organicOnly }) {
                             ))}
                         </LineChart>
                     </ResponsiveContainer>
+                )}
+                {cpiAdjusted && hasData && !loading && !error && (
+                    <p className="mt-2 text-center text-[11px] text-[var(--color-text-muted)]">
+                        {inflationRangeNote(chartData[0].date, chartData[chartData.length - 1].date)} (CPI-U, all items)
+                    </p>
                 )}
 
                 {/* Series toggle legend */}

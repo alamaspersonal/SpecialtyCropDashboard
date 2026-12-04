@@ -1,4 +1,4 @@
-import { priceSelection, validSelection } from '../packageAverage';
+import { averageNote, priceSelection, validSelection } from '../packageAverage';
 
 const g = (basis, pkg, avg, count, extra = {}) => ({
     key: `${basis}:${pkg}`, basis, packages: [pkg], avg, count, packageAvg: null, ...extra,
@@ -73,5 +73,20 @@ describe('validSelection', () => {
         expect(validSelection(['a', 'b'], ['b', 'c'])).toEqual(['b']);
         expect(validSelection(['a'], ['b'])).toBeNull();
         expect(validSelection(null, ['b'])).toBeNull();
+    });
+});
+
+describe('averageNote', () => {
+    const line = (basis, n) => ({ basis, components: Array.from({ length: n }, (_, i) => ({ key: `${basis}:${i}` })) });
+
+    it('names a partial average and an all-packages one', () => {
+        expect(averageNote(line('lb', 2), [{ basis: 'lb' }])).toBe('(average of 2 per-lb packages)');
+        expect(averageNote(line('lb', 3), [{ basis: 'unit' }])).toBe('(average of all per-lb packages)');
+        expect(averageNote(line('unit', 2), [])).toBe('(average of all per-each packages)');
+    });
+
+    it('says nothing for a single package', () => {
+        expect(averageNote(line('lb', 1), [])).toBeNull();
+        expect(averageNote(null, [])).toBeNull();
     });
 });

@@ -15,6 +15,9 @@ export default function FilterDropdown({
     onChange,
     color = 'var(--color-accent)',
     disabled = false,
+    // Pick the only option automatically. Off where the options are narrowed
+    // by something other than this filter's own data (the waterfall cards).
+    autoSelectSole = true,
 }) {
     const [open, setOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -38,14 +41,14 @@ export default function FilterDropdown({
     // manually clears it (until the option set actually changes).
     const soleOption = options.length === 1 ? options[0] : null;
     useEffect(() => {
-        if (disabled) return;
+        if (disabled || !autoSelectSole) return;
         if (soleOption != null && !value && autoSelectedRef.current !== soleOption) {
             autoSelectedRef.current = soleOption;
             onChange(soleOption);
         } else if (soleOption == null) {
             autoSelectedRef.current = null;
         }
-    }, [soleOption, value, disabled, onChange]);
+    }, [soleOption, value, disabled, autoSelectSole, onChange]);
 
     const handleSelect = (opt) => {
         onChange(opt === value ? '' : opt);

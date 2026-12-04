@@ -35,7 +35,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getDateRange, getPricesByDateRange, countPricesByDateRange, getMonthlyPriceRollup } from '../services/api';
 import { adjustToCurrent } from '../shared/cpiAdjust';
 import { addDaysToKey, keyToLocalDate, localDateToKey, toDateKey } from '../shared/dates';
-import { entryFromRow, entryFromRollup, groupPrices, nextMonthStartKey, standardPackageKey } from '../shared/priceEntries';
+import { entryFromRow, entryFromRollup, groupPrices, nextMonthStartKey, packageKey, standardPackageKey } from '../shared/priceEntries';
 import { priceSelection, validSelection } from '../shared/packageAverage';
 
 const MARKET_TYPES = ['terminal', 'shipping', 'retail'];
@@ -289,13 +289,55 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
         return out;
     }, [entries, showOrganic, selectedVariety]);
 
+    // Each market's entries after its origin / district / variety picks — the
+    // whole loaded window, all packages.
+    const filteredByMarket = useMemo(() => {
+        const out = {};
+        for (const m of MARKET_TYPES) {
+            out[m] = baseByMarket[m].filter(d =>
+                (!selectedOrigins[m] || d.origin === selectedOrigins[m]) &&
+                (!selectedDistricts[m] || d.district === selectedDistricts[m]) &&
+                (!selectedVarieties[m] || d.variety === selectedVarieties[m]));
+        }
+        return out;
+    }, [baseByMarket, selectedOrigins, selectedDistricts, selectedVarieties]);
+
+    // Priced packages per market across the window, most-reported first.
+    const windowGroups = useMemo(() => {
+        const out = {};
+        for (const m of MARKET_TYPES) out[m] = groupPrices(filteredByMarket[m]);
+        return out;
+    }, [filteredByMarket]);
+
+    // The packages in each card's price: the user's selection, or by default
+    // the standard package (most-reported in the window) — or, when that wasn't
+    // reported in the period on screen, the period's most-reported package.
+    const pricePackages = useMemo(() => {
+        const out = {};
+        for (const m of MARKET_TYPES) {
+            const filtered = filteredByMarket[m];
+            const standardKey = standardPackageKey(filtered);
+            let keys = packageSelections[m];
+            if (!keys) {
+                const periodGroups = groupPrices(partitionPeriods(filtered, timeRange).current);
+                keys = standardKey && !periodGroups.some(g => g.key === standardKey) && periodGroups.length
+                    ? [periodGroups[0].key]
+                    : (standardKey ? [standardKey] : []);
+            }
+            out[m] = { list: keys, keys: new Set(keys), standardKey, isDefault: !packageSelections[m] };
+        }
+        return out;
+    }, [filteredByMarket, packageSelections, timeRange]);
+
     // ── Cascading sub-filter options ──
     // Each dimension's options come from rows matching the *other* selections.
     // `all` covers the whole loaded window and decides whether a selection is
     // still valid; the lists shown are only what was reported in the period on
     // screen (plus the current pick, so it can be cleared), so Daily doesn't
-    // offer an origin last reported a month ago. Packages aren't a filter here:
-    // they pick what goes into the card's price (packageSelections).
+    // offer an origin last reported a month ago. Only reports of the packages
+    // in the card's price count (pricePackages), so switching packages narrows
+    // these lists too; the package choices are narrowed by these picks in turn
+    // (filteredByMarket).
     const subFilterOptions = useMemo(() => {
         const out = {};
         for (const m of MARKET_TYPES) {
@@ -303,7 +345,9 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
             const org = selectedOrigins[m];
             const dist = selectedDistricts[m];
             const vrty = selectedVarieties[m];
+            const pkgs = pricePackages[m].keys;
             const matching = (data, skip) => data.filter(d =>
+                pkgs.has(packageKey(d)) &&
                 (skip === 'origin' || !org || d.origin === org) &&
                 (skip === 'district' || !dist || d.district === dist) &&
                 (skip === 'variety' || !vrty || d.variety === vrty));
@@ -326,27 +370,7 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
             };
         }
         return out;
-    }, [baseByMarket, timeRange, usesMonthly, selectedOrigins, selectedDistricts, selectedVarieties]);
-
-    // Each market's entries after its origin / district / variety picks — the
-    // whole loaded window, all packages.
-    const filteredByMarket = useMemo(() => {
-        const out = {};
-        for (const m of MARKET_TYPES) {
-            out[m] = baseByMarket[m].filter(d =>
-                (!selectedOrigins[m] || d.origin === selectedOrigins[m]) &&
-                (!selectedDistricts[m] || d.district === selectedDistricts[m]) &&
-                (!selectedVarieties[m] || d.variety === selectedVarieties[m]));
-        }
-        return out;
-    }, [baseByMarket, selectedOrigins, selectedDistricts, selectedVarieties]);
-
-    // Priced packages per market across the window, most-reported first.
-    const windowGroups = useMemo(() => {
-        const out = {};
-        for (const m of MARKET_TYPES) out[m] = groupPrices(filteredByMarket[m]);
-        return out;
-    }, [filteredByMarket]);
+    }, [baseByMarket, pricePackages, timeRange, usesMonthly, selectedOrigins, selectedDistricts, selectedVarieties]);
 
     // Drop selected packages that are no longer in the data (back to the
     // default when none are left).
@@ -384,15 +408,7 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
             const filtered = filteredByMarket[m];
             const { current, prior } = partitionPeriods(filtered, timeRange);
             const groups = groupPrices(current, factorFor);
-            // Standard package from the whole window, not just this period
-            const standardKey = standardPackageKey(filtered);
-            const isDefault = !packageSelections[m];
-            let selected = packageSelections[m] || (standardKey ? [standardKey] : []);
-            // Default, but the standard package wasn't reported this period:
-            // lead with this period's most-reported package instead.
-            if (isDefault && groups.length && !groups.some(g => g.key === standardKey)) {
-                selected = [groups[0].key];
-            }
+            const { list: selected, standardKey, isDefault } = pricePackages[m];
             const { lines, unselected } = priceSelection(
                 groups, groupPrices(prior, factorFor), selected, standardKey);
 
@@ -435,7 +451,7 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
             overallDateRange: spanOf(allCurrent),
         };
     }, [
-        entries, filteredByMarket, windowGroups, usesMonthly, timeRange, cpiAdjusted, packageSelections,
+        entries, filteredByMarket, windowGroups, pricePackages, usesMonthly, timeRange, cpiAdjusted, packageSelections,
     ]);
 
     const varietyOptions = useMemo(() => getUnique(entries, 'variety'), [entries]);

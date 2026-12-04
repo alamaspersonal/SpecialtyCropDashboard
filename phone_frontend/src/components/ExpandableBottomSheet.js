@@ -56,6 +56,7 @@ export default function ExpandableBottomSheet({
     colors,
     formatMonthLabel,
     unitLabel = '',
+    inflationNote = null,   // e.g. "+8.1% for inflation" when prices are adjusted
 }) {
     // Navy sheet with slate cards in dark mode; white sheet with light cards in light mode.
     const { isDark } = useTheme();
@@ -146,7 +147,12 @@ export default function ExpandableBottomSheet({
             <View {...panResponder.panHandlers} style={styles.headerArea}>
                 <View style={[styles.dragHandle, { backgroundColor: colors.textMuted }]} />
                 <View style={styles.minimizedContent}>
-                    <Text style={[styles.dateText, { color: colors.text }]}>{formatMonthLabel(displayTooltip.date)}</Text>
+                    <View style={styles.dateRow}>
+                        <Text style={[styles.dateText, { color: colors.text }]}>{formatMonthLabel(displayTooltip.date)}</Text>
+                        {inflationNote && (
+                            <Text style={[styles.inflationText, { color: colors.textMuted }]}>{inflationNote}</Text>
+                        )}
+                    </View>
                     {expanded ? (
                         <Text style={[styles.swipeText, { color: colors.textSecondary }]}>Swipe down to minimize view</Text>
                     ) : (
@@ -221,10 +227,18 @@ const styles = StyleSheet.create({
         flexDirection: 'column',
         justifyContent: 'center',
     },
+    dateRow: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+        gap: 8,
+        marginBottom: 4,
+    },
     dateText: {
         fontSize: 18,
         fontWeight: '800',
-        marginBottom: 4,
+    },
+    inflationText: {
+        fontSize: 11,
     },
     swipeText: {
         fontSize: 13,

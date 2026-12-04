@@ -85,3 +85,17 @@ export function validSelection(selection, choiceKeys) {
     const kept = selection.filter(k => choiceKeys.includes(k));
     return kept.length ? kept : null;
 }
+
+const UNIT_WORD = { lb: 'per-lb', unit: 'per-each' };
+
+/**
+ * "(average of all per-lb packages)" / "(average of 2 per-each packages)"
+ * for a line that averages several packages; null for a single package.
+ * `unselected` = the period's packages left out of the price.
+ */
+export function averageNote(line, unselected) {
+    if (!line || line.components.length < 2) return null;
+    const word = UNIT_WORD[line.basis] || '';
+    const all = !(unselected || []).some(g => g.basis === line.basis);
+    return `(average of ${all ? 'all' : line.components.length} ${word} packages)`;
+}
