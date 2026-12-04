@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import PriceWaterfallMobile from '../components/PriceWaterfallMobile';
 import PriceOverTimeChart from '../components/PriceOverTimeChart';
+import MarketNoteCard from '../components/MarketNoteCard';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { saveFavorite, removeFavorite, checkIsFavorite } from '../services/favorites';
 import { useTheme } from '../context/ThemeContext';
@@ -66,6 +67,7 @@ export default function DashboardScreen({ route, navigation }) {
     const {
         stats,
         loading,
+        marketNote,
         originOptions,
         districtOptions,
         selectedDistricts,
@@ -316,6 +318,9 @@ export default function DashboardScreen({ route, navigation }) {
                                             : 'No data available for this selection.'}
                                     </Text>
                                 )}
+
+                                {/* Latest market note, at the bottom */}
+                                <MarketNoteCard note={marketNote} />
                             </>
                         )}
 

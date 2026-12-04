@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
-import { formatReportDate } from '../shared/dates';
+import { formatReportDate, localDateToKey } from '../shared/dates';
 import { unitInfo } from '../shared/priceEntries';
 
 const DropdownSelector = ({ label, options, selectedValue, onValueChange, isCardDark }) => {
@@ -205,6 +206,9 @@ function priceChange(avg, priorAvg, isCardDark) {
 // before collapsing into "+N more".
 const MAX_OTHER_PRICES = 5;
 
+// Cards whose latest report is older than this get a quiet note
+const STALE_DAYS = 30;
+
 // One package (or average) and its price in a card's lists.
 const PriceRow = ({ name, avg, basis, change, count, textColor, subTextColor }) => (
     <View style={styles.otherPriceRow}>
@@ -261,6 +265,14 @@ const PriceBlock = ({
     const formatDate = (dateStr, isMonth = false) => (isMonth
         ? formatReportDate(dateStr, { month: 'short', year: 'numeric' })
         : formatReportDate(dateStr));
+
+    // A market whose latest report is over 30 days old (off season, usually).
+    // Not for a custom range, where old dates are the point.
+    const isStale = (() => {
+        if (timeRange === 'custom' || !dateRange?.end) return false;
+        const ageDays = (Date.parse(localDateToKey(new Date())) - Date.parse(dateRange.end)) / 86400000;
+        return ageDays > STALE_DAYS;
+    })();
 
     const dateLabel = (() => {
         if (!dateRange) return null;
@@ -412,6 +424,14 @@ const PriceBlock = ({
                             <Text style={[styles.metadataText, { color: subTextColor }]}>
                                 {dateLabel}
                             </Text>
+                        )}
+                        {isStale && (
+                            <View style={styles.staleRow}>
+                                <Ionicons name="alert-circle-outline" size={11} color={subTextColor} />
+                                <Text style={[styles.staleText, { color: subTextColor }]}>
+                                    Not reported in the last {STALE_DAYS} days
+                                </Text>
+                            </View>
                         )}
                         {headline && (
                             <Text style={[styles.metadataText, { color: subTextColor }]}>
@@ -620,6 +640,18 @@ const styles = StyleSheet.create({
         fontWeight: '400',
         textAlign: 'center',
         marginTop: 2,
+    },
+    staleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 3,
+        marginTop: 2,
+        opacity: 0.75,
+    },
+    staleText: {
+        fontSize: 10,
+        fontStyle: 'italic',
     },
     noDataText: {
         fontSize: 16,

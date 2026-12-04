@@ -113,6 +113,43 @@ function spanOf(entries) {
     return { start, end, startIsMonth, endIsMonth };
 }
 
+/**
+ * Split entries into the current period and the one before it, as the cards
+ * show them. All comparisons use 'YYYY-MM-DD' keys.
+ */
+export function partitionPeriods(data, timeRange) {
+    if (!data.length) return { current: [], prior: [] };
+    // The fetch already covers exactly the chosen custom range, so
+    // average all of it. (There is no prior period to compare against.)
+    if (timeRange === 'custom') return { current: data, prior: [] };
+
+    const between = (from, to) => data.filter(e => e.date >= from && e.date <= to);
+    // Periods are anchored on report days that have prices. A day with only
+    // unpriced rows (USDA sometimes reports a market with no quotes, e.g. at
+    // the end of a season) would otherwise make Daily show "No Price Data".
+    const priced = data.filter(e => e.count > 0);
+    const uniqueDates = [...new Set((priced.length ? priced : data).map(e => e.date))].sort().reverse();
+
+    if (timeRange === 'daily') {
+        // Most recent report day vs the report day before it
+        const [currentDay, priorDay] = uniqueDates;
+        return {
+            current: between(currentDay, currentDay),
+            prior: priorDay ? between(priorDay, priorDay) : [],
+        };
+    }
+
+    // 7day/30day: the N days ending on the latest report day, vs the
+    // N days ending on the last report day before that period.
+    const daysOffset = (timeRange === '7day' ? 7 : 30) - 1;
+    const maxKey = uniqueDates[0];
+    const currentStartKey = addDaysToKey(maxKey, -daysOffset);
+    const current = between(currentStartKey, maxKey);
+    const priorMaxKey = uniqueDates.find(k => k < currentStartKey);
+    if (!priorMaxKey) return { current, prior: [] };
+    return { current, prior: between(addDaysToKey(priorMaxKey, -daysOffset), priorMaxKey) };
+}
+
 export default function useWaterfallData(filters, timeRange, options = {}) {
     const {
         customStartDate = null,
@@ -127,7 +164,8 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
     const [usesMonthly, setUsesMonthly] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    const [marketNotes, setMarketNotes] = useState('');
+    // Latest market note in the loaded rows: { text, date, market } or null
+    const [marketNote, setMarketNote] = useState(null);
 
     // Packages in each card's price: null = default, else package keys
     // (`${basis}:${package}`, see priceEntries.packageKey).
@@ -216,8 +254,13 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
 
                 setEntries(result.entries);
                 setUsesMonthly(result.usesMonthly);
+                // Rows are newest first
                 const latestNote = result.rows.find(d => d.market_tone_comments && d.market_tone_comments.trim());
-                setMarketNotes(latestNote ? latestNote.market_tone_comments : '');
+                setMarketNote(latestNote ? {
+                    text: latestNote.market_tone_comments.trim(),
+                    date: toDateKey(latestNote.report_date),
+                    market: latestNote.market_type || '',
+                } : null);
             } catch (err) {
                 if (cancelled) return;
                 console.error('useWaterfallData: Error fetching prices:', err);
@@ -248,8 +291,11 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
 
     // ── Cascading sub-filter options ──
     // Each dimension's options come from rows matching the *other* selections.
-    // Packages aren't a filter here: they pick what goes into the card's price
-    // (packageSelections), and every package stays listed on the card.
+    // `all` covers the whole loaded window and decides whether a selection is
+    // still valid; the lists shown are only what was reported in the period on
+    // screen (plus the current pick, so it can be cleared), so Daily doesn't
+    // offer an origin last reported a month ago. Packages aren't a filter here:
+    // they pick what goes into the card's price (packageSelections).
     const subFilterOptions = useMemo(() => {
         const out = {};
         for (const m of MARKET_TYPES) {
@@ -257,19 +303,30 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
             const org = selectedOrigins[m];
             const dist = selectedDistricts[m];
             const vrty = selectedVarieties[m];
-            const matching = (skip) => base.filter(d =>
+            const matching = (data, skip) => data.filter(d =>
                 (skip === 'origin' || !org || d.origin === org) &&
                 (skip === 'district' || !dist || d.district === dist) &&
                 (skip === 'variety' || !vrty || d.variety === vrty));
+            const shown = (field, skip, pick) => {
+                // The period as the card would show it with the other picks
+                // applied (Daily = their latest report day)
+                const values = getUnique(partitionPeriods(matching(base, skip), timeRange).current, field);
+                return pick && !values.includes(pick) ? [...values, pick].sort() : values;
+            };
             out[m] = {
                 // The monthly rollup has no origin, so neither does a range built from it.
-                origins: usesMonthly ? [] : getUnique(matching('origin'), 'origin'),
-                districts: getUnique(matching('district'), 'district'),
-                varieties: getUnique(matching('variety'), 'variety'),
+                origins: usesMonthly ? [] : shown('origin', 'origin', org),
+                districts: shown('district', 'district', dist),
+                varieties: shown('variety', 'variety', vrty),
+                all: {
+                    origins: usesMonthly ? [] : getUnique(matching(base, 'origin'), 'origin'),
+                    districts: getUnique(matching(base, 'district'), 'district'),
+                    varieties: getUnique(matching(base, 'variety'), 'variety'),
+                },
             };
         }
         return out;
-    }, [baseByMarket, usesMonthly, selectedOrigins, selectedDistricts, selectedVarieties]);
+    }, [baseByMarket, timeRange, usesMonthly, selectedOrigins, selectedDistricts, selectedVarieties]);
 
     // Each market's entries after its origin / district / variety picks — the
     // whole loaded window, all packages.
@@ -306,7 +363,7 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
     useEffect(() => {
         const sync = (setter, key) => setter(prev => {
             const next = {};
-            for (const m of MARKET_TYPES) next[m] = validate(subFilterOptions[m][key], prev[m]);
+            for (const m of MARKET_TYPES) next[m] = validate(subFilterOptions[m].all[key], prev[m]);
             return MARKET_TYPES.every(m => next[m] === prev[m]) ? prev : next;
         });
         sync(setSelectedOrigins, 'origins');
@@ -318,36 +375,6 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
     const stats = useMemo(() => {
         if (!entries.length) return null;
 
-        // Current vs prior period. All comparisons use 'YYYY-MM-DD' keys.
-        const partition = (data) => {
-            if (!data.length) return { current: [], prior: [] };
-            // The fetch already covers exactly the chosen custom range, so
-            // average all of it. (There is no prior period to compare against.)
-            if (timeRange === 'custom') return { current: data, prior: [] };
-
-            const between = (from, to) => data.filter(e => e.date >= from && e.date <= to);
-            const uniqueDates = [...new Set(data.map(e => e.date))].sort().reverse();
-
-            if (timeRange === 'daily') {
-                // Most recent report day vs the report day before it
-                const [currentDay, priorDay] = uniqueDates;
-                return {
-                    current: between(currentDay, currentDay),
-                    prior: priorDay ? between(priorDay, priorDay) : [],
-                };
-            }
-
-            // 7day/30day: the N days ending on the latest report day, vs the
-            // N days ending on the last report day before that period.
-            const daysOffset = (timeRange === '7day' ? 7 : 30) - 1;
-            const maxKey = uniqueDates[0];
-            const currentStartKey = addDaysToKey(maxKey, -daysOffset);
-            const current = between(currentStartKey, maxKey);
-            const priorMaxKey = uniqueDates.find(k => k < currentStartKey);
-            if (!priorMaxKey) return { current, prior: [] };
-            return { current, prior: between(addDaysToKey(priorMaxKey, -daysOffset), priorMaxKey) };
-        };
-
         // CPI-adjust each price to current dollars (custom ranges only)
         const factorFor = cpiAdjusted ? (e => adjustToCurrent(1, e.date)) : null;
 
@@ -355,7 +382,7 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
         const allCurrent = [];
         for (const m of MARKET_TYPES) {
             const filtered = filteredByMarket[m];
-            const { current, prior } = partition(filtered);
+            const { current, prior } = partitionPeriods(filtered, timeRange);
             const groups = groupPrices(current, factorFor);
             // Standard package from the whole window, not just this period
             const standardKey = standardPackageKey(filtered);
@@ -383,13 +410,16 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
                     ? { min: Math.min(...sameUnit.map(g => g.avg)), max: Math.max(...sameUnit.map(g => g.avg)), count: sameUnit.length }
                     : null,
                 pricedCount: groups.reduce((n, g) => n + g.count, 0),
-                // Every package in the window, for the package picker
-                choices: windowGroups[m].map(g => ({
-                    key: g.key,
-                    basis: g.basis,
-                    name: g.packages[0] || '',
-                    count: currentCount.get(g.key) || 0,
-                })),
+                // Packages reported this period, for the package picker — plus
+                // any selected one that wasn't, so it can be unchecked.
+                choices: windowGroups[m]
+                    .filter(g => currentCount.has(g.key) || packageSelections[m]?.includes(g.key))
+                    .map(g => ({
+                        key: g.key,
+                        basis: g.basis,
+                        name: g.packages[0] || '',
+                        count: currentCount.get(g.key) || 0,
+                    })),
                 selectedKeys: selected,
                 dateRange: spanOf(current),
                 priorDateRange: spanOf(prior),
@@ -436,7 +466,7 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
         loading,
         error,
         entries,
-        marketNotes,
+        marketNote,
         usesMonthly,
 
         // Sub-filter options & selections (package choices are in stats.markets)
