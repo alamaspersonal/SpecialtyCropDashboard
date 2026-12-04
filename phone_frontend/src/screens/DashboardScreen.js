@@ -66,7 +66,6 @@ export default function DashboardScreen({ route, navigation }) {
     const {
         stats,
         loading,
-        packageOptions,
         originOptions,
         districtOptions,
         selectedDistricts,
@@ -303,7 +302,6 @@ export default function DashboardScreen({ route, navigation }) {
                                     <ErrorBoundary>
                                         <PriceWaterfallMobile
                                             stats={stats}
-                                            packageData={packageOptions}
                                             originData={originOptions}
                                             districtData={districtOptions}
                                             varietyData={marketVarietyOptions}

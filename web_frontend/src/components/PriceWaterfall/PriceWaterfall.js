@@ -1,14 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, ChevronDown, Check } from 'lucide-react';
 import FilterDropdown from '../FilterDropdown/FilterDropdown';
 
 const fmtNodePrice = (price) => {
     if (!price) return '—';
     const v = Number(price.value).toFixed(2);
-    return price.unit === 'pkg' ? `$${v}` : `$${v}/${price.unit}`;
+    return price.unit === 'pkg' ? `$${v}` : `$${v}/${price.unit === 'unit' ? 'each' : price.unit}`;
 };
 
 // One row in the Package -> Origin -> District tree. Recurses into children;
@@ -71,37 +71,143 @@ function BreakdownTree({ hierarchy }) {
     );
 }
 
+const UNIT_SUFFIX = { lb: '/lb', unit: '/each', pkg: '/package' };
+const UNIT_TITLE = { lb: 'Price / lb', unit: 'Price / each', pkg: 'Price / package' };
+const UNIT_TAG = { lb: '$/lb', unit: '$/each', pkg: '$/package' };
+
+const money = (v) => `$${Number(v).toFixed(2)}`;
+const pkgName = (name) => name || 'Package not listed';
+// What a price line covers: its one package, or how many it averages.
+const lineName = (line) => (line.packages.length === 1
+    ? pkgName(line.packages[0])
+    : `Average of ${line.packages.length} packages`);
+
+// Checkbox list of the packages in a card's price. Changes apply as you click.
+function PackagePicker({ choices, selectedKeys, isDefault, onChange, color }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef(null);
+
+    useEffect(() => {
+        const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+        document.addEventListener('mousedown', close);
+        return () => document.removeEventListener('mousedown', close);
+    }, []);
+
+    if (!choices || choices.length === 0) return null;
+
+    const summary = isDefault
+        ? 'Most-reported package'
+        : selectedKeys.length === 1
+            ? pkgName(choices.find(c => c.key === selectedKeys[0])?.name)
+            : `${selectedKeys.length} packages selected`;
+    const toggle = (key) => {
+        const next = selectedKeys.includes(key) ? selectedKeys.filter(k => k !== key) : [...selectedKeys, key];
+        if (next.length) onChange(next);   // at least one package stays in the price
+    };
+
+    return (
+        <div ref={ref} className="relative sm:col-span-2 lg:col-span-1 xl:col-span-2">
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+                Packages in the price
+            </label>
+            <button
+                type="button"
+                onClick={() => setOpen(o => !o)}
+                className={`flex w-full items-center justify-between rounded-xl border bg-[var(--color-surface)] px-4 py-3 text-left text-sm transition-all duration-200
+                    ${open ? 'border-[var(--color-accent)] shadow-[var(--shadow-card-hover)]' : 'border-[var(--color-border)] hover:border-[var(--color-text-muted)] shadow-[var(--shadow-card)]'}`}
+            >
+                <span className="truncate font-medium text-[var(--color-text-primary)]">{summary}</span>
+                <ChevronDown size={16} className={`shrink-0 text-[var(--color-text-muted)] transition-transform ${open ? 'rotate-180' : ''}`} />
+            </button>
+            {open && (
+                <div className="absolute left-0 right-0 z-50 mt-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-dropdown)]">
+                    <p className="border-b border-[var(--color-border)] px-3 py-2 text-xs text-[var(--color-text-muted)]">
+                        Packages priced per lb are averaged together, and so are packages priced each.
+                        Packages priced per package can&apos;t be averaged, so each is shown separately.
+                    </p>
+                    <div className="max-h-64 overflow-y-auto py-1">
+                        {choices.map(c => {
+                            const on = selectedKeys.includes(c.key);
+                            return (
+                                <button
+                                    key={c.key}
+                                    type="button"
+                                    onClick={() => toggle(c.key)}
+                                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[var(--color-surface-elevated)]"
+                                >
+                                    <span
+                                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded border"
+                                        style={{ borderColor: on ? color : 'var(--color-border)', backgroundColor: on ? color : 'transparent' }}
+                                    >
+                                        {on && <Check size={12} className="text-white" strokeWidth={3} />}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className={`block truncate text-sm ${on ? 'font-medium text-[var(--color-text-primary)]' : 'text-[var(--color-text-secondary)]'}`}>
+                                            {pkgName(c.name)}
+                                        </span>
+                                        <span className="block text-xs text-[var(--color-text-muted)]">
+                                            {UNIT_TAG[c.basis]} · {c.count} report{c.count !== 1 ? 's' : ''}
+                                        </span>
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="flex justify-between border-t border-[var(--color-border)] px-3 py-2 text-xs font-medium">
+                        <button type="button" className="text-[var(--color-text-secondary)] hover:text-[var(--color-accent)]"
+                            onClick={() => { onChange(null); setOpen(false); }}>
+                            Most-reported only
+                        </button>
+                        <button type="button" className="text-[var(--color-text-secondary)] hover:text-[var(--color-accent)]"
+                            onClick={() => onChange(choices.map(c => c.key))}>
+                            Select all
+                        </button>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+// A titled list of packages (or averages) with their own prices.
+function PriceList({ title, items }) {
+    if (!items.length) return null;
+    return (
+        <div className="border-t border-[var(--color-border)] pt-2">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">{title}</p>
+            {items.map(it => (
+                <div key={it.key} className="flex items-center justify-between gap-2 py-0.5">
+                    <span className="truncate text-xs text-[var(--color-text-secondary)]" title={it.name}>
+                        {it.name}{it.count != null && <span className="text-[var(--color-text-muted)]"> ({it.count})</span>}
+                    </span>
+                    <span className="whitespace-nowrap text-xs font-semibold text-[var(--color-text-primary)]">
+                        {money(it.avg)}{UNIT_SUFFIX[it.basis]}
+                    </span>
+                </div>
+            ))}
+        </div>
+    );
+}
+
 function PriceBlock({
     label,
-    avgPrice,
-    pricePerLb,
-    pricePerUnit,
+    card,
     bg,
     zIndex,
     varietyOptions,
     selectedVariety,
     onVarietyChange,
-    packageOptions,
-    selectedPackage,
-    onPackageChange,
+    onPackagesChange,
     originOptions,
     selectedOrigin,
     onOriginChange,
     districtOptions,
     selectedDistrict,
     onDistrictChange,
-    weightLbs,
-    units,
     dateRange,
     reportCount,
     hierarchy,
-    headline,
 }) {
-    const formatPrice = (val) => {
-        if (val == null || isNaN(val)) return '—';
-        return `$${Number(val).toFixed(2)}`;
-    };
-
     // Report dates are calendar days stored at midnight UTC — format in UTC, or
     // US time zones show the previous day.
     const formatDate = (dateStr) => {
@@ -111,21 +217,15 @@ function PriceBlock({
         return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
     };
 
-    const priceValue = avgPrice != null && !isNaN(avgPrice) ? Number(avgPrice) : null;
-
-    // The headline is one package's price (the picked package, else the
-    // most-reported one) — packages are never averaged together. $/lb when the
-    // package weight is known, else $/unit. Falls back to deriving from the
-    // package weight for any rows the backfill hasn't reached yet.
-    const perLb = (pricePerLb != null && !isNaN(pricePerLb)) ? Number(pricePerLb)
-        : (priceValue != null && weightLbs > 0 ? priceValue / weightLbs : null);
-    // $/unit only when there's no weight — a weight-based pack shows $/lb, never a
-    // per-container "unit". (Mirrors the backend rule for not-yet-refreshed rows.)
-    const perUnit = (pricePerUnit != null && !isNaN(pricePerUnit)) ? Number(pricePerUnit)
-        : (priceValue != null && units > 0 && !(weightLbs > 0) ? priceValue / units : null);
-    const normalized = [];
-    if (perLb != null) normalized.push({ value: perLb.toFixed(2), unit: 'lb' });
-    if (perUnit != null) normalized.push({ value: perUnit.toFixed(2), unit: 'unit' });
+    // lines[0] is the headline: the selected packages' price (by default the
+    // most-reported package). lines[1..] are selected packages that can't be
+    // averaged with it; `others` are the packages left out.
+    const lines = card?.lines || [];
+    const [headline, ...separate] = lines;
+    const others = card?.others || [];
+    const isDefault = card?.isDefault !== false;
+    const isAverage = headline && headline.components.length > 1;
+    const pricedCount = card?.pricedCount || 0;
 
     return (
         <div
@@ -138,61 +238,61 @@ function PriceBlock({
             </div>
 
             <div className="p-4 space-y-3">
-                {/* Price — per lb and/or per unit, with avg package price underneath */}
                 <div>
-                    {normalized.length > 0 ? (
+                    {headline ? (
                         <>
-                            <p className="text-xs text-[var(--color-text-muted)] mb-0.5">
-                                {normalized.length > 1
-                                    ? 'Price / lb · unit'
-                                    : `Price / ${normalized[0].unit}`}
+                            <p className="text-xs text-[var(--color-text-muted)] mb-0.5">{UNIT_TITLE[headline.basis]}</p>
+                            <span className="text-2xl font-bold text-[var(--color-text-primary)]">
+                                {money(headline.avg)}
+                                {headline.basis !== 'pkg' && (
+                                    <span className="text-sm font-semibold text-[var(--color-text-muted)]">{UNIT_SUFFIX[headline.basis]}</span>
+                                )}
+                            </span>
+                            {headline.basis === 'lb' && headline.packageAvg != null && (
+                                <p className="text-xs text-[var(--color-text-muted)] mt-1">{money(headline.packageAvg)} per package</p>
+                            )}
+                            <p className="text-xs font-medium text-[var(--color-text-secondary)] mt-1">
+                                {/* Labelled: some package names read like units ("Each", "Per Lb") */}
+                                {isAverage ? `Average of ${headline.packages.length} packages` : `Package: ${lineName(headline)}`}
+                                {isDefault && others.length > 0 && (
+                                    <span className="font-normal text-[var(--color-text-muted)]"> · most-reported package</span>
+                                )}
                             </p>
-                            <div className="flex items-baseline gap-3 flex-wrap">
-                                {normalized.map((n) => (
-                                    <span key={n.unit} className="text-2xl font-bold text-[var(--color-text-primary)]">
-                                        ${n.value}
-                                        <span className="text-sm font-semibold text-[var(--color-text-muted)]">/{n.unit}</span>
-                                    </span>
-                                ))}
-                            </div>
-                            <p className="text-xs text-[var(--color-text-muted)] mt-1">
-                                {formatPrice(avgPrice)} per package
-                            </p>
+                            {card?.spread && (
+                                <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                                    {card.spread.count} packages range {money(card.spread.min)}–{money(card.spread.max)}{UNIT_SUFFIX[headline.basis]}
+                                </p>
+                            )}
                         </>
                     ) : (
-                        <>
-                            <p className="text-xs text-[var(--color-text-muted)] mb-0.5">Package Price</p>
-                            <span className="text-2xl font-bold text-[var(--color-text-primary)]">
-                                {formatPrice(avgPrice)}
-                            </span>
-                        </>
-                    )}
-                    {headline && !selectedPackage && priceValue != null && (
-                        <p className="text-xs font-medium text-[var(--color-text-secondary)] mt-1">
-                            {/* Labelled: some package names read like units ("Each", "Per Lb") */}
-                            {headline.package ? `Package: ${headline.package}` : 'Package not listed'}
-                            {headline.isStandard && (
-                                <span className="font-normal text-[var(--color-text-muted)]"> · most-reported package</span>
-                            )}
-                        </p>
-                    )}
-                    {headline?.spread && (
-                        <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                            {headline.spread.count} packages range {formatPrice(headline.spread.min)}–{formatPrice(headline.spread.max)}
-                            {{ lb: '/lb', unit: '/unit', pkg: '/package' }[headline.spread.basis]} · see breakdown below
-                        </p>
+                        <p className="text-sm italic text-[var(--color-text-muted)]">No price data</p>
                     )}
                 </div>
+
+                {isAverage && (
+                    <PriceList
+                        title="In this average"
+                        items={headline.components.map(g => ({ key: g.key, name: pkgName(g.packages[0]), avg: g.avg, basis: g.basis, count: g.count }))}
+                    />
+                )}
+                <PriceList
+                    title="Also selected · priced separately"
+                    items={separate.map(l => ({ key: l.key, name: lineName(l), avg: l.avg, basis: l.basis }))}
+                />
+                <PriceList
+                    title={isDefault ? 'Other packages' : 'Not selected'}
+                    items={others.map(g => ({ key: g.key, name: pkgName(g.packages[0]), avg: g.avg, basis: g.basis }))}
+                />
 
                 {/* Date Range */}
                 {dateRange && (
                     <p className="text-xs text-[var(--color-text-muted)]">
                         {formatDate(dateRange.start)} — {formatDate(dateRange.end)}
-                        {reportCount > 0 && (
+                        {reportCount > 0 && headline && (
                             <span className="ml-1 font-medium text-[var(--color-text-secondary)]">
-                                · {headline?.isStandard
-                                    ? `${headline.count} of ${headline.pricedCount} priced reports are this package`
-                                    : `${reportCount} reports`}
+                                · {pricedCount > headline.count
+                                    ? `${headline.count} of ${pricedCount} priced reports are ${isAverage ? 'in this average' : 'this package'}`
+                                    : `${headline.count} reports`}
                             </span>
                         )}
                     </p>
@@ -200,12 +300,16 @@ function PriceBlock({
 
                 {/* Sub-Filters */}
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                    <PackagePicker
+                        choices={card?.choices}
+                        selectedKeys={card?.selectedKeys || []}
+                        isDefault={isDefault}
+                        onChange={onPackagesChange}
+                        color={bg}
+                    />
                     {/* Variety only appears when this market spans more than one. */}
                     {varietyOptions && varietyOptions.length > 1 && (
                         <FilterDropdown label="Variety" options={varietyOptions} value={selectedVariety} onChange={onVarietyChange} color={bg} />
-                    )}
-                    {packageOptions && packageOptions.length > 0 && (
-                        <FilterDropdown label="Package" options={packageOptions} value={selectedPackage} onChange={onPackageChange} color={bg} />
                     )}
                     {originOptions && originOptions.length > 0 && (
                         <FilterDropdown label="Origin" options={originOptions} value={selectedOrigin} onChange={onOriginChange} color={bg} />
@@ -223,36 +327,27 @@ function PriceBlock({
 }
 
 export default function PriceWaterfall({
-    stats,
-    normalizedData,
-    costs,
-    packageData,
+    cardData,
     actions,
-    weightData,
     originData,
     districtData,
     varietyData,
     dateRanges,
     reportCounts,
     breakdownData,
-    headlineData,
 }) {
     // Order: Shipping first (left-most card / bottom bar), then Terminal, then Retail.
     const blocks = [
-        { key: 'shipping', label: 'Shipping Point', bg: 'var(--color-shipping)', price: stats?.shipping },
-        { key: 'terminal', label: 'Terminal Market', bg: 'var(--color-terminal)', price: stats?.terminal },
-        { key: 'retail', label: 'National Retail', bg: 'var(--color-retail)', price: stats?.retail },
+        { key: 'shipping', label: 'Shipping Point', bg: 'var(--color-shipping)' },
+        { key: 'terminal', label: 'Terminal Market', bg: 'var(--color-terminal)' },
+        { key: 'retail', label: 'National Retail', bg: 'var(--color-retail)' },
     ];
 
-    // Pick the primary normalized basis for each market: $/lb if available, else
-    // $/unit, else fall back to the avg package price. The unit is shown per-bar so
-    // a $/lb bar is never silently compared against a $/unit bar.
+    // Each bar is its card's headline price, labelled with its unit so a $/lb
+    // bar is never silently compared against a $/each or $/package one.
     const normPrimary = (key) => {
-        const n = normalizedData?.[key];
-        if (n?.pricePerLb != null && !isNaN(n.pricePerLb)) return { value: Number(n.pricePerLb), unit: 'lb' };
-        if (n?.pricePerUnit != null && !isNaN(n.pricePerUnit)) return { value: Number(n.pricePerUnit), unit: 'unit' };
-        const pkg = stats?.[key];
-        return pkg != null && !isNaN(pkg) ? { value: Number(pkg), unit: 'pkg' } : null;
+        const line = cardData?.[key]?.lines?.[0];
+        return line ? { value: line.avg, unit: { lb: 'lb', unit: 'each', pkg: 'pkg' }[line.basis] } : null;
     };
 
     // Horizontal bars render the first row at the TOP, so reverse the block order
@@ -273,7 +368,7 @@ export default function PriceWaterfall({
             {/* Summary Bar Chart */}
             {chartData.length > 0 && (
                 <div>
-                    <h3 className="mb-3 text-sm font-semibold text-[var(--color-text-secondary)]">Price Comparison (Price / lb or unit)</h3>
+                    <h3 className="mb-3 text-sm font-semibold text-[var(--color-text-secondary)]">Price Comparison (each card&apos;s headline price)</h3>
                     <div className="rounded-xl bg-[var(--color-surface-elevated)] p-4">
                         <ResponsiveContainer width="100%" height={200}>
                             <BarChart data={chartData} layout="vertical" margin={{ left: 10, right: 30 }}>
@@ -323,29 +418,22 @@ export default function PriceWaterfall({
                     <PriceBlock
                         key={b.key}
                         label={b.label}
-                        avgPrice={b.price}
-                        pricePerLb={normalizedData?.[b.key]?.pricePerLb}
-                        pricePerUnit={normalizedData?.[b.key]?.pricePerUnit}
+                        card={cardData?.[b.key]}
                         bg={b.bg}
                         zIndex={20 - idx}
                         varietyOptions={varietyData?.[b.key]?.options}
                         selectedVariety={varietyData?.[b.key]?.selected}
                         onVarietyChange={(val) => actions?.setVariety?.(b.key, val)}
-                        packageOptions={packageData?.[b.key]?.options}
-                        selectedPackage={packageData?.[b.key]?.selected}
-                        onPackageChange={(val) => actions?.setPackage?.(b.key, val)}
+                        onPackagesChange={(keys) => actions?.setPackages?.(b.key, keys)}
                         originOptions={originData?.[b.key]?.options}
                         selectedOrigin={originData?.[b.key]?.selected}
                         onOriginChange={(val) => actions?.setOrigin?.(b.key, val)}
                         districtOptions={districtData?.[b.key]?.options}
                         selectedDistrict={districtData?.[b.key]?.selected}
                         onDistrictChange={(val) => actions?.setDistrict?.(b.key, val)}
-                        weightLbs={weightData?.[b.key]?.weight_lbs}
-                        units={weightData?.[b.key]?.units}
                         dateRange={dateRanges?.[b.key]}
                         reportCount={reportCounts?.[b.key]}
                         hierarchy={breakdownData?.[b.key]?.hierarchy}
-                        headline={headlineData?.[b.key]}
                     />
                 ))}
             </div>

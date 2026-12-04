@@ -10,11 +10,14 @@
  * origin column, so the Origin filter is unavailable) and only the partial
  * months at either end are fetched raw.
  *
- * Prices never mix packages (see shared/priceEntries). Each card leads with
- * one standard package — the most-reported one across the whole loaded window
- * (90 days for the presets, the chosen range for a custom one), so it stays
- * put between Daily / 7 Days / 30 Days — and lists the other packages under
- * it. Every % change compares a package with itself in the prior period.
+ * Each card's price comes from the packages selected for it (see
+ * shared/packageAverage). By default that is one standard package — the
+ * most-reported one across the whole loaded window (90 days for the presets,
+ * the chosen range for a custom one), so it stays put between Daily / 7 Days /
+ * 30 Days. The user can select more: packages in the same comparable unit
+ * ($/lb, $/each) are averaged together, $/package ones are shown separately,
+ * and unselected packages are listed with their own prices. Every % change
+ * compares packages with themselves in the prior period.
  *
  * Organic and conventional reports are never averaged together either:
  * organicOnly picks organic, otherwise conventional. A crop whose loaded
@@ -32,10 +35,13 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getDateRange, getPricesByDateRange, countPricesByDateRange, getMonthlyPriceRollup } from '../services/api';
 import { adjustToCurrent } from '../shared/cpiAdjust';
 import { addDaysToKey, keyToLocalDate, localDateToKey, toDateKey } from '../shared/dates';
-import { entryFromRow, entryFromRollup, groupPrices, nextMonthStartKey, standardPackageKey, withHeadline } from '../shared/priceEntries';
+import { entryFromRow, entryFromRollup, groupPrices, nextMonthStartKey, standardPackageKey } from '../shared/priceEntries';
+import { priceSelection, validSelection } from '../shared/packageAverage';
 
 const MARKET_TYPES = ['terminal', 'shipping', 'retail'];
 const EMPTY_BY_TYPE = { terminal: '', shipping: '', retail: '' };
+// Package selection per market: null = the default (standard package only)
+const DEFAULT_PACKAGES = { terminal: null, shipping: null, retail: null };
 
 // Days of history fetched for the Daily / 7 Days / 30 Days presets. 30 Days
 // compares against the 30 days before it, so this needs to cover at least 60.
@@ -123,8 +129,10 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
     const [error, setError] = useState(null);
     const [marketNotes, setMarketNotes] = useState('');
 
+    // Packages in each card's price: null = default, else package keys
+    // (`${basis}:${package}`, see priceEntries.packageKey).
+    const [packageSelections, setPackageSelections] = useState(DEFAULT_PACKAGES);
     // Sub-filter selections (per market type). '' = All.
-    const [selectedPackages, setSelectedPackages] = useState(EMPTY_BY_TYPE);
     const [selectedOrigins, setSelectedOrigins] = useState(EMPTY_BY_TYPE);
     const [selectedDistricts, setSelectedDistricts] = useState(EMPTY_BY_TYPE);
     const [selectedVarieties, setSelectedVarieties] = useState(EMPTY_BY_TYPE);
@@ -240,21 +248,20 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
 
     // ── Cascading sub-filter options ──
     // Each dimension's options come from rows matching the *other* selections.
+    // Packages aren't a filter here: they pick what goes into the card's price
+    // (packageSelections), and every package stays listed on the card.
     const subFilterOptions = useMemo(() => {
         const out = {};
         for (const m of MARKET_TYPES) {
             const base = baseByMarket[m];
-            const pkg = selectedPackages[m];
             const org = selectedOrigins[m];
             const dist = selectedDistricts[m];
             const vrty = selectedVarieties[m];
             const matching = (skip) => base.filter(d =>
-                (skip === 'package' || !pkg || d.package === pkg) &&
                 (skip === 'origin' || !org || d.origin === org) &&
                 (skip === 'district' || !dist || d.district === dist) &&
                 (skip === 'variety' || !vrty || d.variety === vrty));
             out[m] = {
-                packages: getUnique(matching('package'), 'package'),
                 // The monthly rollup has no origin, so neither does a range built from it.
                 origins: usesMonthly ? [] : getUnique(matching('origin'), 'origin'),
                 districts: getUnique(matching('district'), 'district'),
@@ -262,16 +269,46 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
             };
         }
         return out;
-    }, [baseByMarket, usesMonthly, selectedPackages, selectedOrigins, selectedDistricts, selectedVarieties]);
+    }, [baseByMarket, usesMonthly, selectedOrigins, selectedDistricts, selectedVarieties]);
 
-    // Drop selections that no longer match any data. Packages default to "All".
+    // Each market's entries after its origin / district / variety picks — the
+    // whole loaded window, all packages.
+    const filteredByMarket = useMemo(() => {
+        const out = {};
+        for (const m of MARKET_TYPES) {
+            out[m] = baseByMarket[m].filter(d =>
+                (!selectedOrigins[m] || d.origin === selectedOrigins[m]) &&
+                (!selectedDistricts[m] || d.district === selectedDistricts[m]) &&
+                (!selectedVarieties[m] || d.variety === selectedVarieties[m]));
+        }
+        return out;
+    }, [baseByMarket, selectedOrigins, selectedDistricts, selectedVarieties]);
+
+    // Priced packages per market across the window, most-reported first.
+    const windowGroups = useMemo(() => {
+        const out = {};
+        for (const m of MARKET_TYPES) out[m] = groupPrices(filteredByMarket[m]);
+        return out;
+    }, [filteredByMarket]);
+
+    // Drop selected packages that are no longer in the data (back to the
+    // default when none are left).
+    useEffect(() => {
+        setPackageSelections(prev => {
+            const next = {};
+            for (const m of MARKET_TYPES) next[m] = validSelection(prev[m], windowGroups[m].map(g => g.key));
+            return MARKET_TYPES.every(m => next[m] === prev[m]
+                || (next[m] && prev[m] && next[m].length === prev[m].length)) ? prev : next;
+        });
+    }, [windowGroups]);
+
+    // Drop selections that no longer match any data.
     useEffect(() => {
         const sync = (setter, key) => setter(prev => {
             const next = {};
             for (const m of MARKET_TYPES) next[m] = validate(subFilterOptions[m][key], prev[m]);
             return MARKET_TYPES.every(m => next[m] === prev[m]) ? prev : next;
         });
-        sync(setSelectedPackages, 'packages');
         sync(setSelectedOrigins, 'origins');
         sync(setSelectedDistricts, 'districts');
         sync(setSelectedVarieties, 'varieties');
@@ -317,22 +354,43 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
         const markets = {};
         const allCurrent = [];
         for (const m of MARKET_TYPES) {
-            const filtered = baseByMarket[m].filter(d =>
-                (!selectedPackages[m] || d.package === selectedPackages[m]) &&
-                (!selectedOrigins[m] || d.origin === selectedOrigins[m]) &&
-                (!selectedDistricts[m] || d.district === selectedDistricts[m]) &&
-                (!selectedVarieties[m] || d.variety === selectedVarieties[m]));
+            const filtered = filteredByMarket[m];
             const { current, prior } = partition(filtered);
-            const priorByKey = new Map(groupPrices(prior, factorFor).map(g => [g.key, g]));
+            const groups = groupPrices(current, factorFor);
             // Standard package from the whole window, not just this period
-            const { groups, isStandard, spread } = withHeadline(
-                groupPrices(current, factorFor), standardPackageKey(filtered));
+            const standardKey = standardPackageKey(filtered);
+            const isDefault = !packageSelections[m];
+            let selected = packageSelections[m] || (standardKey ? [standardKey] : []);
+            // Default, but the standard package wasn't reported this period:
+            // lead with this period's most-reported package instead.
+            if (isDefault && groups.length && !groups.some(g => g.key === standardKey)) {
+                selected = [groups[0].key];
+            }
+            const { lines, unselected } = priceSelection(
+                groups, groupPrices(prior, factorFor), selected, standardKey);
+
+            // Spread across every package in the headline's unit (default view)
+            const headline = lines[0];
+            const sameUnit = headline ? groups.filter(g => g.basis === headline.basis) : [];
+            const currentCount = new Map(groups.map(g => [g.key, g.count]));
+
             markets[m] = {
-                // Each package compares with itself in the prior period, so a
-                // change in which packages were reported can't move a price.
-                groups: groups.map(g => ({ ...g, priorAvg: priorByKey.get(g.key)?.avg ?? null })),
-                isStandard,
-                spread,
+                lines,          // selected packages' prices, headline first
+                others: unselected,
+                isDefault,
+                isStandard: !!headline && headline.components.some(g => g.key === standardKey),
+                spread: isDefault && sameUnit.length >= 2
+                    ? { min: Math.min(...sameUnit.map(g => g.avg)), max: Math.max(...sameUnit.map(g => g.avg)), count: sameUnit.length }
+                    : null,
+                pricedCount: groups.reduce((n, g) => n + g.count, 0),
+                // Every package in the window, for the package picker
+                choices: windowGroups[m].map(g => ({
+                    key: g.key,
+                    basis: g.basis,
+                    name: g.packages[0] || '',
+                    count: currentCount.get(g.key) || 0,
+                })),
+                selectedKeys: selected,
                 dateRange: spanOf(current),
                 priorDateRange: spanOf(prior),
                 reportCount: current.reduce((s, e) => s + e.rows, 0),
@@ -347,8 +405,7 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
             overallDateRange: spanOf(allCurrent),
         };
     }, [
-        entries, baseByMarket, usesMonthly, timeRange, cpiAdjusted,
-        selectedPackages, selectedOrigins, selectedDistricts, selectedVarieties,
+        entries, filteredByMarket, windowGroups, usesMonthly, timeRange, cpiAdjusted, packageSelections,
     ]);
 
     const varietyOptions = useMemo(() => getUnique(entries, 'variety'), [entries]);
@@ -359,8 +416,9 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
     });
 
     // ── Actions (stable references for prop passing) ──
-    const setPackage = useCallback((type, val) => {
-        setSelectedPackages(prev => ({ ...prev, [type]: val }));
+    // keys: package keys for the card's price, or null for the default
+    const setPackages = useCallback((type, keys) => {
+        setPackageSelections(prev => ({ ...prev, [type]: keys && keys.length ? keys : null }));
     }, []);
     const setOrigin = useCallback((type, val) => {
         setSelectedOrigins(prev => ({ ...prev, [type]: val }));
@@ -381,9 +439,7 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
         marketNotes,
         usesMonthly,
 
-        // Sub-filter options & selections
-        packageOptions: optionsFor('packages'),
-        selectedPackages,
+        // Sub-filter options & selections (package choices are in stats.markets)
         originOptions: optionsFor('origins'),
         selectedOrigins,
         districtOptions: optionsFor('districts'),
@@ -402,8 +458,7 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
 
         // Actions
         actions: {
-            selectedPackages,
-            setPackage,
+            setPackages,
             selectedOrigins,
             setOrigin,
             selectedDistricts,

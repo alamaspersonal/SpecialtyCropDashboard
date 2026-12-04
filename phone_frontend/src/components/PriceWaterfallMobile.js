@@ -38,6 +38,8 @@ const DropdownSelector = ({ label, options, selectedValue, onValueChange, isCard
             >
                 <TouchableOpacity
                     style={styles.modalOverlay}
+                    // Not one accessibility element, so the options inside stay reachable
+                    accessible={false}
                     activeOpacity={1}
                     onPress={() => setModalVisible(false)}
                 >
@@ -85,6 +87,107 @@ const DropdownSelector = ({ label, options, selectedValue, onValueChange, isCard
     );
 };
 
+const UNIT_TAG = { lb: '$/lb', unit: '$/each', pkg: '$/package' };
+
+// Multi-select for the packages in a card's price. Changes apply on Done.
+const PackagePicker = ({ choices, selectedKeys, isDefault, onChange, isCardDark }) => {
+    const { colors, isDark } = useTheme();
+    const [open, setOpen] = useState(false);
+    const [draft, setDraft] = useState([]);
+
+    if (!choices || choices.length === 0) return null;
+
+    const textColor = isCardDark ? 'black' : 'white';
+    const bgColor = isCardDark ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.2)';
+    const summary = isDefault
+        ? 'Most-reported'
+        : selectedKeys.length === 1
+            ? (choices.find(c => c.key === selectedKeys[0])?.name || 'Not listed')
+            : `${selectedKeys.length} selected`;
+    const display = summary.length > 18 ? summary.substring(0, 16) + '...' : summary;
+
+    const openPicker = () => { setDraft(selectedKeys); setOpen(true); };
+    const toggle = (key) => setDraft(d => (d.includes(key) ? d.filter(k => k !== key) : [...d, key]));
+    const highlight = isDark ? 'rgba(34, 197, 94, 0.2)' : '#f0fdf4';
+
+    return (
+        <>
+            <TouchableOpacity style={[styles.selectorPill, { backgroundColor: bgColor }]} onPress={openPicker}>
+                <Text style={[styles.selectorText, { color: textColor }]} numberOfLines={1}>
+                    Packages: {display}
+                </Text>
+                <Text style={[styles.chevron, { color: textColor }]}>▼</Text>
+            </TouchableOpacity>
+
+            <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+                <TouchableOpacity style={styles.modalOverlay} accessible={false} activeOpacity={1} onPress={() => setOpen(false)}>
+                    {/* A View (not a touchable, which would merge its contents into one
+                        accessibility element) that keeps taps from closing the modal */}
+                    <View onStartShouldSetResponder={() => true} style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+                        <Text style={[styles.modalTitle, { color: colors.text, borderBottomColor: colors.border }]}>
+                            Packages in the price
+                        </Text>
+                        <Text style={[styles.pickerHint, { color: colors.textSecondary }]}>
+                            Packages priced per lb are averaged together, and so are packages priced
+                            each. Packages priced per package can't be averaged, so each one is shown
+                            separately.
+                        </Text>
+                        <FlatList
+                            data={choices}
+                            keyExtractor={(item) => item.key}
+                            style={styles.optionsList}
+                            renderItem={({ item }) => {
+                                const on = draft.includes(item.key);
+                                return (
+                                    <TouchableOpacity
+                                        style={[styles.optionItem, { borderBottomColor: colors.border }, on && { backgroundColor: highlight }]}
+                                        onPress={() => toggle(item.key)}
+                                    >
+                                        <View style={[styles.checkbox, { borderColor: on ? colors.accent : colors.border }, on && { backgroundColor: colors.accent }]}>
+                                            {on && <Text style={styles.checkboxMark}>✓</Text>}
+                                        </View>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={[styles.optionText, { color: colors.text }, on && { fontWeight: '600' }]}>
+                                                {item.name || 'Package not listed'}
+                                            </Text>
+                                            <Text style={[styles.optionSub, { color: colors.textMuted }]}>
+                                                {UNIT_TAG[item.basis]} · {item.count
+                                                    ? `${item.count} report${item.count !== 1 ? 's' : ''} this period`
+                                                    : 'no reports this period'}
+                                            </Text>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                            }}
+                        />
+                        <View style={[styles.pickerActions, { borderTopColor: colors.border }]}>
+                            <TouchableOpacity onPress={() => { onChange(null); setOpen(false); }}>
+                                <Text style={[styles.pickerAction, { color: colors.textSecondary }]}>Most-reported only</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={() => setDraft(choices.map(c => c.key))}>
+                                <Text style={[styles.pickerAction, { color: colors.textSecondary }]}>Select all</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                disabled={!draft.length}
+                                onPress={() => { onChange(draft); setOpen(false); }}
+                            >
+                                <Text style={[styles.pickerAction, { color: draft.length ? colors.accent : colors.textMuted, fontWeight: '700' }]}>
+                                    Done
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </TouchableOpacity>
+            </Modal>
+        </>
+    );
+};
+
+// What a price line covers: its one package, or how many it averages.
+const lineName = (line) => (line.packages.length === 1
+    ? (line.packages[0] || 'Package not listed')
+    : `Average of ${line.packages.length} packages`);
+
 // Change vs the prior period in the same unit, or null when there is nothing
 // to compare (no prior price, or no change to the cent).
 function priceChange(avg, priorAvg, isCardDark) {
@@ -102,13 +205,24 @@ function priceChange(avg, priorAvg, isCardDark) {
 // before collapsing into "+N more".
 const MAX_OTHER_PRICES = 5;
 
+// One package (or average) and its price in a card's lists.
+const PriceRow = ({ name, avg, basis, change, count, textColor, subTextColor }) => (
+    <View style={styles.otherPriceRow}>
+        <Text style={[styles.otherPriceLabel, { color: subTextColor }]} numberOfLines={2}>
+            {name}{count != null ? ` (${count})` : ''}
+        </Text>
+        <Text style={[styles.otherPriceValue, { color: textColor }]}>
+            ${avg.toFixed(2)}{unitInfo(basis).suffix}
+            {change && <Text style={{ color: change.color }}>{` ${change.arrow}${change.percent}%`}</Text>}
+        </Text>
+    </View>
+);
+
 const PriceBlock = ({
     label,
     bg,
     market,
-    packageOptions,
-    selectedPackage,
-    onPackageChange,
+    onPackagesChange,
     originOptions,
     selectedOrigin,
     onOriginChange,
@@ -126,17 +240,21 @@ const PriceBlock = ({
     const subTextColor = isCardDark ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.8)';
     const dividerColor = isCardDark ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.2)';
 
-    // groups[0] is the headline: one real package — the standard
-    // (most-reported) one unless a package is picked. Packages are never
-    // averaged together; the rest are listed under it, each with its own price.
-    const groups = market?.groups || [];
-    const [headline, ...others] = groups;
+    // lines[0] is the headline: the selected packages' price (by default the
+    // standard, most-reported package). lines[1..] are selected packages that
+    // can't be averaged with it (another unit, or priced per package).
+    // `others` are the packages left out, each with its own price.
+    const lines = market?.lines || [];
+    const [headline, ...separate] = lines;
+    const others = market?.others || [];
+    const isDefault = market?.isDefault !== false;
     const spread = market?.spread;
-    const pricedCount = groups.reduce((n, g) => n + g.count, 0);
+    const pricedCount = market?.pricedCount || 0;
     const dateRange = market?.dateRange;
     const priorDateRange = market?.priorDateRange;
     const reportCount = market?.reportCount;
     const showChange = timeRange !== 'custom';
+    const isAverage = headline && headline.components.length > 1;
 
     // Format date for display (in UTC — report dates are midnight-UTC days).
     // An edge from monthly data is only known to the month ("Oct 2026").
@@ -151,20 +269,19 @@ const PriceBlock = ({
         return start === end ? start : `${start} – ${end}`;
     })();
 
-    // The package the headline price is for. Labelled, because some package
+    // The package(s) the headline price is for. Labelled, because some package
     // names read like units ("Each", "Per Lb").
-    const headlineCaption = (() => {
-        if (!headline || selectedPackage) return null;
-        return headline.packages[0] ? `Package: ${headline.packages[0]}` : 'Package not listed';
-    })();
+    const headlineCaption = headline
+        ? (isAverage ? `Average of ${headline.packages.length} packages` : `Package: ${lineName(headline)}`)
+        : null;
     // Why this package leads, when there are others to choose from
     const headlineNote = (() => {
-        if (!headline || selectedPackage || !others.length) return null;
+        if (!headline || !isDefault || !others.length) return null;
         return market?.isStandard ? 'Most-reported package' : 'Most-reported package this period';
     })();
 
     const headlineChange = (() => {
-        const change = showChange && headline ? priceChange(headline.avg, headline.priorAvg, isCardDark) : null;
+        const change = showChange && headline ? priceChange(headline.compareAvg, headline.priorAvg, isCardDark) : null;
         if (!change) return null;
         const isPeriod = timeRange === '7day' || timeRange === '30day';
         const dateStr = (() => {
@@ -217,7 +334,9 @@ const PriceBlock = ({
                             )}
                         </>
                     ) : (
-                        <Text style={[styles.noDataText, { color: subTextColor }]}>No Price Data</Text>
+                        <Text style={[styles.noDataText, { color: subTextColor }]}>
+                            {isDefault ? 'No Price Data' : 'No reports for these packages'}
+                        </Text>
                     )}
                 </View>
 
@@ -235,38 +354,52 @@ const PriceBlock = ({
                     </Text>
                 )}
 
+                {/* The packages behind an average, each with its own price */}
+                {isAverage && (
+                    <View style={[styles.otherPrices, { borderTopColor: dividerColor }]}>
+                        <Text style={[styles.otherPricesTitle, { color: subTextColor }]}>In this average</Text>
+                        {headline.components.map(g => (
+                            <PriceRow key={g.key} name={g.packages[0] || 'Package not listed'} avg={g.avg} basis={g.basis}
+                                count={g.count} textColor={textColor} subTextColor={subTextColor} />
+                        ))}
+                    </View>
+                )}
+
                 {/* How far apart package prices are, in the headline's unit */}
-                {spread && !selectedPackage && (
+                {spread && (
                     <Text style={[styles.pricePerUnit, { color: subTextColor }]}>
                         {spread.count} packages range ${spread.min.toFixed(2)}–${spread.max.toFixed(2)}{unitInfo(headline.basis).suffix}
                     </Text>
                 )}
 
-                {/* Every other package, each priced on its own */}
+                {/* Selected packages that can't be averaged with the headline */}
+                {separate.length > 0 && (
+                    <View style={[styles.otherPrices, { borderTopColor: dividerColor }]}>
+                        <Text style={[styles.otherPricesTitle, { color: subTextColor }]}>
+                            Also selected · priced separately
+                        </Text>
+                        {separate.map(line => (
+                            <PriceRow key={line.key} name={lineName(line)} avg={line.avg} basis={line.basis}
+                                change={showChange ? priceChange(line.compareAvg, line.priorAvg, isCardDark) : null}
+                                textColor={textColor} subTextColor={subTextColor} />
+                        ))}
+                    </View>
+                )}
+
+                {/* Packages left out of the price, each priced on its own */}
                 {others.length > 0 && (
                     <View style={[styles.otherPrices, { borderTopColor: dividerColor }]}>
                         <Text style={[styles.otherPricesTitle, { color: subTextColor }]}>
-                            Other packages
+                            {isDefault ? 'Other packages' : 'Not selected'}
                         </Text>
-                        {others.slice(0, MAX_OTHER_PRICES).map(g => {
-                            const change = showChange ? priceChange(g.avg, g.priorAvg, isCardDark) : null;
-                            return (
-                                <View key={g.key} style={styles.otherPriceRow}>
-                                    <Text style={[styles.otherPriceLabel, { color: subTextColor }]} numberOfLines={2}>
-                                        {g.packages[0] || 'Package not listed'}
-                                    </Text>
-                                    <Text style={[styles.otherPriceValue, { color: textColor }]}>
-                                        ${g.avg.toFixed(2)}{unitInfo(g.basis).suffix}
-                                        {change && (
-                                            <Text style={{ color: change.color }}>{` ${change.arrow}${change.percent}%`}</Text>
-                                        )}
-                                    </Text>
-                                </View>
-                            );
-                        })}
+                        {others.slice(0, MAX_OTHER_PRICES).map(g => (
+                            <PriceRow key={g.key} name={g.packages[0] || 'Package not listed'} avg={g.avg} basis={g.basis}
+                                change={showChange ? priceChange(g.avg, g.priorAvg, isCardDark) : null}
+                                textColor={textColor} subTextColor={subTextColor} />
+                        ))}
                         {others.length > MAX_OTHER_PRICES && (
                             <Text style={[styles.otherPricesMore, { color: subTextColor }]}>
-                                +{others.length - MAX_OTHER_PRICES} more · pick a package to see it
+                                +{others.length - MAX_OTHER_PRICES} more · see Packages
                             </Text>
                         )}
                     </View>
@@ -282,20 +415,20 @@ const PriceBlock = ({
                         )}
                         {headline && (
                             <Text style={[styles.metadataText, { color: subTextColor }]}>
-                                {others.length
-                                    ? `${headline.count} of ${pricedCount} priced reports are this package`
+                                {pricedCount > headline.count
+                                    ? `${headline.count} of ${pricedCount} priced reports are ${isAverage ? 'in this average' : 'this package'}`
                                     : `Based on ${headline.count} report${headline.count !== 1 ? 's' : ''}`}
                             </Text>
                         )}
                     </View>
                 )}
 
-                {/* Package Selector */}
-                <DropdownSelector
-                    label="Package"
-                    options={packageOptions}
-                    selectedValue={selectedPackage}
-                    onValueChange={onPackageChange}
+                {/* Packages in the price */}
+                <PackagePicker
+                    choices={market?.choices}
+                    selectedKeys={market?.selectedKeys || []}
+                    isDefault={isDefault}
+                    onChange={onPackagesChange}
                     isCardDark={isCardDark}
                 />
 
@@ -343,7 +476,7 @@ const BLOCKS = [
     { type: 'shipping', label: 'Shipping Point', bg: '#fdba74' },
 ];
 
-export default function PriceWaterfallMobile({ stats, packageData, actions, originData, districtData, varietyData, cpiAdjusted }) {
+export default function PriceWaterfallMobile({ stats, actions, originData, districtData, varietyData, cpiAdjusted }) {
     if (!stats) return null;
 
     return (
@@ -356,9 +489,7 @@ export default function PriceWaterfallMobile({ stats, packageData, actions, orig
                     label={label}
                     bg={bg}
                     market={stats.markets?.[type]}
-                    packageOptions={packageData?.[type]}
-                    selectedPackage={actions?.selectedPackages?.[type]}
-                    onPackageChange={(v) => actions?.setPackage(type, v)}
+                    onPackagesChange={(keys) => actions?.setPackages(type, keys)}
                     originOptions={originData?.[type]}
                     selectedOrigin={actions?.selectedOrigins?.[type]}
                     onOriginChange={(v) => actions?.setOrigin(type, v)}
@@ -570,6 +701,42 @@ const styles = StyleSheet.create({
     optionTextSelected: {
         color: '#059669',
         fontWeight: '600',
+    },
+    optionSub: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    checkbox: {
+        width: 20,
+        height: 20,
+        borderRadius: 5,
+        borderWidth: 2,
+        marginRight: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    checkboxMark: {
+        color: '#0f172a',
+        fontSize: 12,
+        fontWeight: '900',
+    },
+    pickerHint: {
+        fontSize: 12,
+        lineHeight: 17,
+        paddingHorizontal: 20,
+        paddingVertical: 10,
+    },
+    pickerActions: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 20,
+        paddingVertical: 14,
+        borderTopWidth: 1,
+    },
+    pickerAction: {
+        fontSize: 15,
+        fontWeight: '500',
     },
     checkmark: {
         fontSize: 16,

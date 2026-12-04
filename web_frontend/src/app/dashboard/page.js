@@ -20,25 +20,7 @@ import DashboardFilters from '../../components/DashboardFilters/DashboardFilters
 import ExportDropdown from '../../components/ExportDropdown/ExportDropdown';
 import PageTransition from '../../components/PageTransition/PageTransition';
 import { SkeletonChart, SkeletonText } from '../../components/LoadingSkeleton/LoadingSkeleton';
-
-// Package weight lookup
-const PACKAGE_WEIGHTS = {
-    "25 lb cartons": { weight_lbs: 25, units: null },
-    "50 lb cartons": { weight_lbs: 50, units: null },
-    "40 lb cartons": { weight_lbs: 40, units: null },
-    "10 lb cartons": { weight_lbs: 10, units: null },
-    "20 lb cartons": { weight_lbs: 20, units: null },
-    "55 lb sacks": { weight_lbs: 55, units: null },
-    "1 1/9 bushel cartons": { weight_lbs: null, units: null },
-    "1 lb containers": { weight_lbs: 1, units: null },
-    "6 oz containers": { weight_lbs: 0.375, units: null },
-    "12 1-pint containers with lids": { weight_lbs: null, units: 12 },
-    "1 pint containers": { weight_lbs: null, units: 1 },
-    "3 count filmbag": { weight_lbs: null, units: 3 },
-    "6 ct trays filmwrapped": { weight_lbs: null, units: 6 },
-    "each": { weight_lbs: null, units: 1 },
-    "per each": { weight_lbs: null, units: 1 },
-};
+import { priceSelection, validSelection } from '../../shared/packageAverage';
 
 const TIME_RANGES = [
     { label: 'Last Day', days: 1 },
@@ -64,9 +46,11 @@ function DashboardContent() {
     const [isFavorite, setIsFavorite] = useState(false);
 
     // Sub-filter state per market type
-    const [terminalPkg, setTerminalPkg] = useState('');
-    const [shippingPkg, setShippingPkg] = useState('');
-    const [retailPkg, setRetailPkg] = useState('');
+    // Packages in each card's price: null = the most-reported one, else
+    // package keys (`${basis}:${package}`)
+    const [terminalPkg, setTerminalPkg] = useState(null);
+    const [shippingPkg, setShippingPkg] = useState(null);
+    const [retailPkg, setRetailPkg] = useState(null);
     const [terminalOrg, setTerminalOrg] = useState('');
     const [shippingOrg, setShippingOrg] = useState('');
     const [retailOrg, setRetailOrg] = useState('');
@@ -179,25 +163,6 @@ function DashboardContent() {
 
     const getUnique = (arr, field) => [...new Set(arr.map(d => d[field]).filter(Boolean))].sort();
 
-    const calcAvgPrice = (data) => {
-        const validPrices = data
-            .map(d => d.price_avg ?? ((d.low_price || 0) + (d.high_price || 0)) / 2)
-            .filter(p => p > 0);
-        if (validPrices.length === 0) return null;
-        return validPrices.reduce((a, b) => a + b, 0) / validPrices.length;
-    };
-
-    // Average a precomputed per-row column (price_per_lb / price_per_unit) across
-    // rows that have it. Each row's value is normalized by its own package, so this
-    // yields a comparable $/lb (or $/unit) even when packages are mixed.
-    const calcAvgField = (data, field) => {
-        const vals = data
-            .map(d => d[field])
-            .filter(v => v != null && !isNaN(v) && v > 0);
-        if (vals.length === 0) return null;
-        return vals.reduce((a, b) => a + b, 0) / vals.length;
-    };
-
     // A row's price and unit — the same rule as the monthly rollup and the
     // chart: $/lb when the package weight is known, else $/each, else $/package.
     const rowPrice = (r) => {
@@ -209,49 +174,39 @@ function DashboardContent() {
         return null;
     };
 
-    // Average price per package. Packages are never averaged together: small
-    // packs cost far more per pound than bulk ones, so a blend mostly measured
-    // which packages happened to be reported. Most-reported first.
+    // Average price per package and unit, most-reported first, in the shape
+    // shared/packageAverage takes. Which packages are then averaged together is
+    // the user's selection (priceSelection).
     const packagePrices = (rows) => {
         const groups = new Map();
         for (const r of rows) {
             const p = rowPrice(r);
             if (!p) continue;
             const key = `${p.basis}:${r.package || ''}`;
-            const g = groups.get(key) || { package: r.package || '', basis: p.basis, sum: 0, count: 0 };
+            const g = groups.get(key) || { key, basis: p.basis, pkg: r.package || '', sum: 0, count: 0, pkgSum: 0, pkgCount: 0 };
             g.sum += p.price;
             g.count += 1;
+            const pkgPrice = r.price_avg ?? ((r.low_price || 0) + (r.high_price || 0)) / 2;
+            if (pkgPrice > 0) { g.pkgSum += pkgPrice; g.pkgCount += 1; }
             groups.set(key, g);
         }
         return [...groups.values()]
-            .map(g => ({ ...g, avg: g.sum / g.count }))
+            .map(g => ({
+                key: g.key,
+                basis: g.basis,
+                packages: g.pkg ? [g.pkg] : [],
+                avg: g.sum / g.count,
+                count: g.count,
+                packageAvg: g.pkgCount ? g.pkgSum / g.pkgCount : null,
+            }))
             .sort((a, b) => b.count - a.count || (a.basis === 'lb' ? -1 : b.basis === 'lb' ? 1 : 0)
-                || a.package.localeCompare(b.package));
+                || a.key.localeCompare(b.key));
     };
 
     const getDateRangeFromData = (data) => {
         if (!data || data.length === 0) return null;
         const dates = data.map(d => d.report_date).filter(Boolean).sort();
         return { start: dates[0], end: dates[dates.length - 1] };
-    };
-
-    // Prefer the weight_lbs / weight_kgs / units columns computed by the backend
-    // pipeline (present on each row). Fall back to the legacy hardcoded map only
-    // when the DB has no value for that package.
-    const lookupWeight = (pkg, rows = null) => {
-        const empty = { weight_lbs: null, weight_kgs: null, units: null };
-        if (!pkg) return empty;
-        if (rows && rows.length) {
-            const match = rows.find(d => d.package === pkg &&
-                (d.weight_lbs != null || d.weight_kgs != null || d.units != null));
-            if (match) return {
-                weight_lbs: match.weight_lbs ?? null,
-                weight_kgs: match.weight_kgs ?? null,
-                units: match.units ?? null,
-            };
-        }
-        const fallback = PACKAGE_WEIGHTS[pkg.toLowerCase().trim()];
-        return fallback ? { ...empty, ...fallback } : empty;
     };
 
     const getFilterState = (type) => {
@@ -330,55 +285,56 @@ function DashboardContent() {
         ),
     );
 
-    const computeMarketData = (base, pkg, org, dist, vty) => {
+    const computeMarketData = (base, pkgSel, org, dist, vty) => {
         // Apply only the listed selections — used so each field's option list reflects
         // the OTHER active sub-filters (cascading), and to build the final filtered set.
+        // Packages aren't a filter: they pick which packages go into the price.
         const matches = (d, sel) =>
-            (!sel.pkg || d.package === sel.pkg) &&
             (!sel.org || d.origin === sel.org) &&
             (!sel.dist || d.district === sel.dist) &&
             (!sel.vty || d.variety === sel.vty);
 
-        const pkgOptions = getUnique(base.filter(d => matches(d, { org, dist, vty })), 'package');
-        const orgOptions = getUnique(base.filter(d => matches(d, { pkg, dist, vty })), 'origin');
-        const distOptions = getUnique(base.filter(d => matches(d, { pkg, org, vty })), 'district');
-        const vtyOptions = getUnique(base.filter(d => matches(d, { pkg, org, dist })), 'variety');
+        const orgOptions = getUnique(base.filter(d => matches(d, { dist, vty })), 'origin');
+        const distOptions = getUnique(base.filter(d => matches(d, { org, vty })), 'district');
+        const vtyOptions = getUnique(base.filter(d => matches(d, { org, dist })), 'variety');
 
-        const filtered = base.filter(d => matches(d, { pkg, org, dist, vty }));
+        const filtered = base.filter(d => matches(d, { org, dist, vty }));
 
         const hierarchy = buildBreakdownHierarchy(base);
 
-        // The headline is one real package: the picked one, else the
-        // most-reported one in this range (the standard package).
+        // By default the price is one real package, the most-reported one in
+        // this range. The user can select more: packages in a comparable unit
+        // ($/lb, $/each) average together, $/package ones stay separate.
         const groups = packagePrices(filtered);
-        const lead = groups[0] || null;
-        const headlinePkg = pkg || (lead ? lead.package : '');
-        const headlineRows = (pkg || lead) ? filtered.filter(d => (d.package || '') === headlinePkg) : [];
-        const sameUnit = lead ? groups.filter(g => g.basis === lead.basis) : [];
-        const headline = {
-            package: headlinePkg,
-            isStandard: !pkg && groups.length > 1,
-            count: lead ? lead.count : 0,
-            pricedCount: groups.reduce((n, g) => n + g.count, 0),
-            spread: !pkg && sameUnit.length >= 2
-                ? { min: Math.min(...sameUnit.map(g => g.avg)), max: Math.max(...sameUnit.map(g => g.avg)), count: sameUnit.length, basis: lead.basis }
-                : null,
-        };
-        const perLb = calcAvgField(headlineRows, 'price_per_lb');
+        const leadKey = groups[0]?.key ?? null;
+        const chosen = validSelection(pkgSel, groups.map(g => g.key));
+        const isDefault = !chosen;
+        const selectedKeys = chosen || (leadKey ? [leadKey] : []);
+        const { lines, unselected } = priceSelection(groups, [], selectedKeys, leadKey);
+        const headline = lines[0] || null;
+        const sameUnit = headline ? groups.filter(g => g.basis === headline.basis) : [];
+        const selectedSet = new Set(selectedKeys);
+        const keyOf = (r) => { const p = rowPrice(r); return p ? `${p.basis}:${r.package || ''}` : null; };
 
         return {
-            headline,
-            packageData: { options: pkgOptions, selected: pkg },
+            card: {
+                lines,
+                others: unselected,
+                isDefault,
+                spread: isDefault && sameUnit.length >= 2
+                    ? { min: Math.min(...sameUnit.map(g => g.avg)), max: Math.max(...sameUnit.map(g => g.avg)), count: sameUnit.length }
+                    : null,
+                pricedCount: groups.reduce((n, g) => n + g.count, 0),
+                choices: groups.map(g => ({ key: g.key, basis: g.basis, name: g.packages[0] || '', count: g.count })),
+                selectedKeys,
+            },
             originData: { options: orgOptions, selected: org },
             districtData: { options: distOptions, selected: dist },
             varietyData: { options: vtyOptions, selected: vty },
-            filtered,
-            stats: calcAvgPrice(headlineRows),
-            normalized: {
-                pricePerLb: perLb,
-                pricePerUnit: perLb == null ? calcAvgField(headlineRows, 'price_per_unit') : null,
-            },
-            weightData: lookupWeight(headlinePkg, headlineRows),
+            // Export: every package by default, else the selected ones
+            filtered: isDefault ? filtered : filtered.filter(r => selectedSet.has(keyOf(r))),
+            exportPkg: isDefault ? '' : selectedKeys.length === 1
+                ? selectedKeys[0].slice(selectedKeys[0].indexOf(':') + 1) : `${selectedKeys.length} packages`,
             dateRanges: getDateRangeFromData(filtered),
             reportCounts: filtered.length,
             breakdownData: { hierarchy },
@@ -398,18 +354,15 @@ function DashboardContent() {
     const retailMemo = useMemo(() => computeMarketData(retailBase, retailPkg, retailOrg, retailDist, retailVar),
         [retailBase, retailPkg, retailOrg, retailDist, retailVar]);
 
-    const stats = { terminal: terminalMemo.stats, shipping: shippingMemo.stats, retail: retailMemo.stats };
-    const normalizedData = { terminal: terminalMemo.normalized, shipping: shippingMemo.normalized, retail: retailMemo.normalized };
-    const packageData = { terminal: terminalMemo.packageData, shipping: shippingMemo.packageData, retail: retailMemo.packageData };
-    const originData = { terminal: terminalMemo.originData, shipping: shippingMemo.originData, retail: retailMemo.originData };
-    const districtData = { terminal: terminalMemo.districtData, shipping: shippingMemo.districtData, retail: retailMemo.districtData };
-    const varietyData = { terminal: terminalMemo.varietyData, shipping: shippingMemo.varietyData, retail: retailMemo.varietyData };
-    const weightData = { terminal: terminalMemo.weightData, shipping: shippingMemo.weightData, retail: retailMemo.weightData };
-    const dateRanges = { terminal: terminalMemo.dateRanges, shipping: shippingMemo.dateRanges, retail: retailMemo.dateRanges };
-    const reportCounts = { terminal: terminalMemo.reportCounts, shipping: shippingMemo.reportCounts, retail: retailMemo.reportCounts };
-    const filteredDataByType = { terminal: terminalMemo.filtered, shipping: shippingMemo.filtered, retail: retailMemo.filtered };
-    const headlineData = { terminal: terminalMemo.headline, shipping: shippingMemo.headline, retail: retailMemo.headline };
-    const breakdownData = { terminal: terminalMemo.breakdownData, shipping: shippingMemo.breakdownData, retail: retailMemo.breakdownData };
+    const byMarket = (field) => ({ terminal: terminalMemo[field], shipping: shippingMemo[field], retail: retailMemo[field] });
+    const cardData = byMarket('card');
+    const originData = byMarket('originData');
+    const districtData = byMarket('districtData');
+    const varietyData = byMarket('varietyData');
+    const dateRanges = byMarket('dateRanges');
+    const reportCounts = byMarket('reportCounts');
+    const filteredDataByType = byMarket('filtered');
+    const breakdownData = byMarket('breakdownData');
 
     const updateFilter = (type, changedKey, newVal) => {
         const base = type === 'terminal' ? terminalBase : type === 'shipping' ? shippingBase : retailBase;
@@ -422,7 +375,6 @@ function DashboardContent() {
         const validateField = (field, key) => {
             if (!proposed[key]) return; // It's empty anyway, so it's valid
             const testBase = base.filter(d =>
-                (key === 'pkg' || !proposed.pkg || d.package === proposed.pkg) &&
                 (key === 'org' || !proposed.org || d.origin === proposed.org) &&
                 (key === 'dist' || !proposed.dist || d.district === proposed.dist) &&
                 (key === 'vty' || !proposed.vty || d.variety === proposed.vty)
@@ -434,20 +386,19 @@ function DashboardContent() {
             }
         };
 
-        if (changedKey !== 'pkg') validateField('package', 'pkg');
         if (changedKey !== 'org') validateField('origin', 'org');
         if (changedKey !== 'dist') validateField('district', 'dist');
         if (changedKey !== 'vty') validateField('variety', 'vty');
 
         // Apply whatever the final valid state ended up being
-        setFilterState(type, 'pkg', proposed.pkg);
         setFilterState(type, 'org', proposed.org);
         setFilterState(type, 'dist', proposed.dist);
         setFilterState(type, 'vty', proposed.vty);
     };
 
     const actions = {
-        setPackage: (type, val) => updateFilter(type, 'pkg', val),
+        // keys: package keys for the card's price, or null for the default
+        setPackages: (type, keys) => setFilterState(type, 'pkg', keys && keys.length ? keys : null),
         setOrigin: (type, val) => updateFilter(type, 'org', val),
         setDistrict: (type, val) => updateFilter(type, 'dist', val),
         setVariety: (type, val) => updateFilter(type, 'vty', val),
@@ -533,9 +484,9 @@ function DashboardContent() {
                                 retailData={filteredDataByType.retail}
                                 commodityName={commodity}
                                 filters={{
-                                    terminal: { pkg: terminalPkg, org: terminalOrg, dist: terminalDist },
-                                    shipping: { pkg: shippingPkg, org: shippingOrg, dist: shippingDist },
-                                    retail: { pkg: retailPkg, org: retailOrg, dist: retailDist }
+                                    terminal: { pkg: terminalMemo.exportPkg, org: terminalOrg, dist: terminalDist },
+                                    shipping: { pkg: shippingMemo.exportPkg, org: shippingOrg, dist: shippingDist },
+                                    retail: { pkg: retailMemo.exportPkg, org: retailOrg, dist: retailDist }
                                 }}
                             />
                             <motion.button
@@ -734,18 +685,14 @@ function DashboardContent() {
                                                     )}
                                                 </div>
                                                 <PriceWaterfall
-                                                    stats={stats}
-                                                    normalizedData={normalizedData}
-                                                    packageData={packageData}
+                                                    cardData={cardData}
                                                     actions={actions}
-                                                    weightData={weightData}
                                                     originData={originData}
                                                     districtData={districtData}
                                                     varietyData={varietyData}
                                                     dateRanges={dateRanges}
                                                     reportCounts={reportCounts}
                                                     breakdownData={breakdownData}
-                                                    headlineData={headlineData}
                                                 />
                                             </motion.section>
                                         )}
