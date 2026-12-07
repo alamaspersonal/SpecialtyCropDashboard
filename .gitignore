@@ -22,3 +22,7 @@ screenshots
 # Node
 node_modules/
 .next/
+
+# Claude Code (local settings, scratch worktrees)
+.claude/settings.local.json
+.claude/worktrees/

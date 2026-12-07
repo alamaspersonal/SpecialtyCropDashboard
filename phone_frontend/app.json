@@ -14,7 +14,12 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anthonylamas.specialtycrops"
+      "bundleIdentifier": "com.farmeconlab.specialtycrops",
+      "infoPlist": {
+        "CFBundleDisplayName": "Specialty Crop Dashboard",
+        "NSPhotoLibraryUsageDescription": "Choose a photo from your library to use as your profile picture. It stays on this device.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -23,7 +28,7 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.anthonylamas.specialtycrops",
-      "versionCode": 14
+      "versionCode": 15
     },
     "web": {
       "favicon": "./assets/favicon.png"

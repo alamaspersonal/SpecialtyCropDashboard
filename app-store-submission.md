@@ -28,16 +28,15 @@ Track official USDA specialty crop market prices — all in one place, updated d
 Specialty Crop Dashboard gives farmers, growers, and produce professionals instant access to real pricing data for fruits, vegetables, nuts, potatoes, and onions across three market types: Terminal, Shipping Point, and Retail.
 
 PRICE DATA & CHARTS
-• Live prices pulled directly from USDA Agricultural Marketing Service (AMS) reports
-• Price trends over time: 3-month, 6-month, 1-year, 2-year, and all-time views
-• Waterfall charts breaking down price levels by market type
-• Period-over-period comparison: see exactly what drove price changes between any two date ranges using price bridge decomposition (Price Level, Package Mix, Origin Mix effects)
-
-AI MARKET INSIGHTS
-• AI-generated summaries of supply conditions, demand, and market tone — drawn from official USDA market notes
+• Prices from USDA Agricultural Marketing Service (AMS) Market News reports, updated daily
+• Waterfall view of Terminal, Shipping Point, and Retail prices side by side, with the change since the last period
+• Daily, 7-day, 30-day, or any custom date range
+• Price trends over 3 months, 6 months, 1 year, and 2 years, with long ranges in inflation-adjusted dollars
+• Choose which package sizes go into each price; tap ⓘ on any price to see exactly how it was calculated
+• The latest USDA market note for each crop
 
 FILTERING & WATCHLIST
-• Filter by category, commodity, variety, organic status, district, package type, and origin
+• Filter by category, commodity, variety, organic or conventional, package, origin, and district
 • Watchlist to track your most important crops across sessions
 • Cascading filters update instantly with no loading delays
 
@@ -48,7 +47,7 @@ BUILT FOR THE FIELD
 
 Data is sourced exclusively from the USDA MARS (Market News) API and refreshed daily. No account or sign-up required.
 ```
-_(1,258 / 4,000 characters)_
+_(about 1,150 / 4,000 characters)_
 
 ---
 
@@ -91,9 +90,9 @@ _(Update to your legal entity name if applicable)_
 ---
 
 ### Support URL
-You need a publicly accessible URL. The easiest free option is a GitHub repository page, for example:
+You need a publicly accessible URL. The GitHub Pages site that hosts the privacy policy works:
 ```
-https://github.com/[your-username]/SpecialtyCropDashboard
+https://alamaspersonal.github.io/SpecialtyCropDashboard/
 ```
 
 ### Privacy Policy URL
@@ -160,21 +159,43 @@ That's it. Because no data is collected, you will not need to fill out data type
 
 ---
 
-## 3. Checklist Before Submitting
+## 3. iOS Build Settings
 
-- [ ] Privacy policy hosted at a public URL (see Section 1)
-- [ ] Support URL accessible (GitHub repo page is fine)
-- [ ] App binary uploaded via Xcode or EAS Submit (`eas submit --platform ios`)
-- [ ] Screenshots uploaded for iPhone 6.9" (required) and optionally iPad
-- [ ] App icon set to 1024×1024 PNG (no alpha channel)
-- [ ] `expo-image-picker` permission string set in `app.json` under `infoPlist`:
-  ```json
-  "NSPhotoLibraryUsageDescription": "Choose a profile photo for your account."
-  ```
-- [ ] Age rating questionnaire completed (all answers: No → results in 4+)
-- [ ] Copyright field filled in
-- [ ] Version number and build number set correctly
+| Setting | Value | Where |
+|---|---|---|
+| Bundle ID | `com.farmeconlab.specialtycrops` | Xcode target → Signing & Capabilities (also `app.json` → `ios.bundleIdentifier`) |
+| Team | `5FTX4YA8U5` | Xcode target → Signing & Capabilities |
+| Name under the icon | Specialty Crop Dashboard | `Info.plist` `CFBundleDisplayName` (also `app.json` → `ios.infoPlist`) |
+| Version / build | 1.0.0 / 1 | `Info.plist` `CFBundleShortVersionString` / `CFBundleVersion` — raise the build number for every upload |
+| Minimum iOS | 15.1 | Xcode target → General → Minimum Deployments. Xcode may offer to raise it; keep 15.1 |
+| Devices | iPhone and iPad | `supportsTablet: true` — App Store Connect then requires iPad screenshots too |
+| Export compliance | Exempt (HTTPS only) | `ITSAppUsesNonExemptEncryption = NO` in `Info.plist`, so uploads skip the encryption question |
+
+The `ios/` folder is committed and is what Xcode builds, so change settings there; keep `app.json` matching so a future `expo prebuild` doesn't undo them.
+
+### Archive and upload from Xcode
+1. `cd phone_frontend && npm install && cd ios && pod install`
+2. Open `phone_frontend/ios/SpecialtyCropDashboard.xcworkspace` (the workspace, not the `.xcodeproj`).
+3. Make sure `phone_frontend/.env` has the Supabase URL and anon key — the release bundle is built from it.
+4. Select **Any iOS Device (arm64)**, then **Product → Archive**.
+5. In the Organizer: **Distribute App → App Store Connect → Upload**.
 
 ---
 
-*Generated May 2026 for Specialty Crop Dashboard v1.0*
+## 4. Checklist Before Submitting
+
+- [x] Privacy policy hosted at a public URL (see Section 1)
+- [x] Photo library purpose string explains the use (profile picture, stays on device)
+- [x] App icon 1024×1024 PNG with no alpha channel
+- [x] Export compliance answered in `Info.plist`
+- [ ] Support URL entered in App Store Connect
+- [ ] App record created in App Store Connect with bundle ID `com.farmeconlab.specialtycrops`
+- [ ] Build archived and uploaded from Xcode (or `eas submit --platform ios`)
+- [ ] Screenshots: iPhone 6.9" and iPad 13"
+- [ ] Age rating questionnaire completed (all answers: No → 4+)
+- [ ] Copyright field filled in
+- [ ] App Privacy answered: "No data collected"
+
+---
+
+*Updated December 2026 for Specialty Crop Dashboard v1.0*
