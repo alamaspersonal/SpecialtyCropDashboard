@@ -1,7 +1,7 @@
 /**
  * packageAverage — turn a user's package selection into the prices a waterfall
- * card shows. (phone_frontend/src/shared/packageAverage.js is the original;
- * keep the two identical.)
+ * card shows. (web_frontend/src/shared/packageAverage.js is a copy; keep the
+ * two identical.)
  *
  * Which selected packages can share one price depends on their unit:
  *   $/lb, $/each  — comparable across packages, so every selected package in

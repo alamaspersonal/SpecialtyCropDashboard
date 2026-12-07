@@ -65,7 +65,7 @@ export default function OnboardingPage() {
                     Welcome!
                 </h1>
                 <p className="mt-2 text-[var(--color-text-secondary)]">
-                    Let's personalize your experience
+                    Let&apos;s personalize your experience
                 </p>
 
                 {/* Input */}
@@ -112,7 +112,7 @@ export default function OnboardingPage() {
                         }`}
                     onClick={handleContinue}
                 >
-                    Let's Go
+                    Let&apos;s Go
                     <ArrowRight size={18} className="transition-transform duration-200 group-hover:translate-x-0.5" />
                 </motion.button>
             </motion.div>

@@ -116,13 +116,20 @@ def reference_weight(commodity, package, item_size=None, origin=None, district=N
 
 
 def clean_price(price_val):
-    """Clean and convert price value to float."""
+    """Clean and convert a price to float. None when there is no price.
+
+    USDA writes "0.00" (and retail ranges of "0.00-0.00") where it quotes no
+    price, e.g. a retail row priced only by its weighted average. Zero is
+    never a real price, so it's treated as missing — counting it would drag
+    the report's average down (it halved 34k retail prices before this).
+    """
     if pd.isna(price_val) or price_val == "N/A" or price_val == "":
         return None
     try:
-        return float(price_val)
+        value = float(price_val)
     except (ValueError, TypeError):
         return None
+    return value if value > 0 else None
 
 
 def parse_date(date_str):
@@ -380,6 +387,14 @@ def format_for_unified_crop_price(df):
     records = []
 
     for _, row in df.iterrows():
+        # The retail report (slug 3324) lists every item twice: once in
+        # "Report Details" (weighted average, store count) and again in
+        # "Report by Region" (the same weighted average plus the advertised
+        # price range). Storing both counted each retail price twice, so keep
+        # Report Details only, as the pre-2025 history does.
+        if row.get('_section') == 'Report by Region':
+            continue
+
         market_type_val = row.get('market_type')
 
         # Retail reports use a single-dict API response where report_date reflects
@@ -486,7 +501,8 @@ def format_for_unified_crop_price(df):
             'high_price': clean_price(row.get('high_price')) or parsed_high,
             'mostly_low_price': clean_price(row.get('mostly_low_price')),
             'mostly_high_price': clean_price(row.get('mostly_high_price')),
-            'wtd_avg_price': clean_price(row.get('wtd_avg_price')),
+            # USDA spells it wtd_avg_price or wtd_Avg_Price depending on the section
+            'wtd_avg_price': clean_price(row.get('wtd_avg_price')) or clean_price(row.get('wtd_Avg_Price')),
             # Additional fields
             'market_location_name': row.get('market_location_name') if pd.notna(row.get('market_location_name')) else None,
             'item_size': row.get('item_size') if pd.notna(row.get('item_size')) else None,

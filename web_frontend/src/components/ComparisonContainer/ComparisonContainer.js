@@ -16,6 +16,37 @@ const TIME_RANGES = [
     { label: 'Custom', days: 'custom' },
 ];
 
+// Module-scoped so recharts doesn't get a new component type every render.
+const CustomComparisonTooltip = ({ active, payload, label }) => {
+    if (active && payload && payload.length) {
+        const data = payload[0].payload;
+        const diff = data.periodB - data.periodA;
+        const isPositive = diff >= 0;
+        return (
+            <div className="glass rounded-xl px-4 py-3 shadow-[var(--shadow-dropdown)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+                <p className="mb-2 text-sm font-semibold text-[var(--color-text-primary)]">{label} Market</p>
+                <div className="grid gap-x-3 gap-y-1 items-center" style={{ gridTemplateColumns: 'auto 1fr auto' }}>
+                    <div className="h-2 w-2 rounded-full bg-blue-500" />
+                    <span className="text-xs text-[var(--color-text-secondary)]">Period A ({data.countA} reports):</span>
+                    <span className="text-xs font-bold text-[var(--color-text-primary)]">${data.periodA.toFixed(2)}</span>
+
+                    <div className="h-2 w-2 rounded-full bg-emerald-500" />
+                    <span className="text-xs text-[var(--color-text-secondary)]">Period B ({data.countB} reports):</span>
+                    <span className="text-xs font-bold text-[var(--color-text-primary)]">${data.periodB.toFixed(2)}</span>
+                    
+                    <div className="col-span-3 mt-1.5 pt-1.5 border-t border-[var(--color-border)] flex justify-between">
+                        <span className="text-xs text-[var(--color-text-muted)]">Difference:</span>
+                        <span className={`text-xs font-bold ${isPositive ? 'text-emerald-500' : 'text-red-500'}`}>
+                            {isPositive ? '+' : ''}${(Math.abs(diff) || 0).toFixed(2)}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+    return null;
+};
+
 export default function ComparisonContainer({ filters, organicOnly, selectedVariety, dateBounds = {} }) {
     const [timeRangeA, setTimeRangeA] = useState('custom');
     const [timeRangeB, setTimeRangeB] = useState('custom');
@@ -183,35 +214,6 @@ export default function ComparisonContainer({ filters, organicOnly, selectedVari
         ].filter(d => d.countA > 0 || d.countB > 0);
     }
 
-    const CustomComparisonTooltip = ({ active, payload, label }) => {
-        if (active && payload && payload.length) {
-            const data = payload[0].payload;
-            const diff = data.periodB - data.periodA;
-            const isPositive = diff >= 0;
-            return (
-                <div className="glass rounded-xl px-4 py-3 shadow-[var(--shadow-dropdown)] border border-[var(--color-border)] bg-[var(--color-surface)]">
-                    <p className="mb-2 text-sm font-semibold text-[var(--color-text-primary)]">{label} Market</p>
-                    <div className="grid gap-x-3 gap-y-1 items-center" style={{ gridTemplateColumns: 'auto 1fr auto' }}>
-                        <div className="h-2 w-2 rounded-full bg-blue-500" />
-                        <span className="text-xs text-[var(--color-text-secondary)]">Period A ({data.countA} reports):</span>
-                        <span className="text-xs font-bold text-[var(--color-text-primary)]">${data.periodA.toFixed(2)}</span>
-
-                        <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                        <span className="text-xs text-[var(--color-text-secondary)]">Period B ({data.countB} reports):</span>
-                        <span className="text-xs font-bold text-[var(--color-text-primary)]">${data.periodB.toFixed(2)}</span>
-                        
-                        <div className="col-span-3 mt-1.5 pt-1.5 border-t border-[var(--color-border)] flex justify-between">
-                            <span className="text-xs text-[var(--color-text-muted)]">Difference:</span>
-                            <span className={`text-xs font-bold ${isPositive ? 'text-emerald-500' : 'text-red-500'}`}>
-                                {isPositive ? '+' : ''}${(Math.abs(diff) || 0).toFixed(2)}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            );
-        }
-        return null;
-    };
 
     return (
         <div className="space-y-5">
