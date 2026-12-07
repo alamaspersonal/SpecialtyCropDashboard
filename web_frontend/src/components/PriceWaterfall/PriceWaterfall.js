@@ -2,9 +2,10 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { ChevronRight, ChevronDown, Check } from 'lucide-react';
+import { ChevronRight, ChevronDown, Check, Info } from 'lucide-react';
 import FilterDropdown from '../FilterDropdown/FilterDropdown';
 import { averageNote } from '../../shared/packageAverage';
+import PriceInfoDialog from './PriceInfoDialog';
 
 const fmtNodePrice = (price) => {
     if (!price) return '—';
@@ -208,7 +209,9 @@ function PriceBlock({
     dateRange,
     reportCount,
     hierarchy,
+    organic,
 }) {
+    const [infoOpen, setInfoOpen] = useState(false);
     // Report dates are calendar days stored at midnight UTC — format in UTC, or
     // US time zones show the previous day.
     const formatDate = (dateStr) => {
@@ -234,9 +237,32 @@ function PriceBlock({
             style={{ zIndex }}
         >
             {/* Colored Header */}
-            <div className="rounded-t-[calc(1rem-1px)] px-4 py-2.5" style={{ backgroundColor: bg }}>
+            <div className="flex items-center justify-between rounded-t-[calc(1rem-1px)] px-4 py-2.5" style={{ backgroundColor: bg }}>
                 <span className="text-sm font-semibold text-white">{label}</span>
+                <button
+                    type="button"
+                    onClick={() => setInfoOpen(true)}
+                    className="rounded-full p-0.5 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
+                    aria-label={`How the ${label} price is calculated`}
+                    title="How this price is calculated"
+                >
+                    <Info size={16} />
+                </button>
             </div>
+            <PriceInfoDialog
+                open={infoOpen}
+                onClose={() => setInfoOpen(false)}
+                label={label}
+                card={card}
+                reportCount={reportCount}
+                dateLabel={dateRange ? `${formatDate(dateRange.start)} – ${formatDate(dateRange.end)}` : null}
+                filters={{
+                    organic,
+                    variety: selectedVariety || (varietyOptions?.length === 1 ? varietyOptions[0] : null),
+                    origin: selectedOrigin,
+                    district: selectedDistrict,
+                }}
+            />
 
             <div className="p-4 space-y-3">
                 <div>
@@ -342,6 +368,7 @@ export default function PriceWaterfall({
     dateRanges,
     reportCounts,
     breakdownData,
+    organic = false,
 }) {
     // Order: Shipping first (left-most card / bottom bar), then Terminal, then Retail.
     const blocks = [
@@ -441,6 +468,7 @@ export default function PriceWaterfall({
                         dateRange={dateRanges?.[b.key]}
                         reportCount={reportCounts?.[b.key]}
                         hierarchy={breakdownData?.[b.key]?.hierarchy}
+                        organic={organic}
                     />
                 ))}
             </div>

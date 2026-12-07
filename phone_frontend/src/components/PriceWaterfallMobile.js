@@ -5,7 +5,8 @@ import { useTheme } from '../context/ThemeContext';
 import { formatReportDate, localDateToKey } from '../shared/dates';
 import { unitInfo } from '../shared/priceEntries';
 import { averageNote } from '../shared/packageAverage';
-import { inflationRangeNote } from '../shared/cpiAdjust';
+import { CPI_DOLLARS_LABEL } from '../shared/cpiAdjust';
+import PriceInfoModal from './PriceInfoModal';
 
 const DropdownSelector = ({ label, options, selectedValue, onValueChange, isCardDark }) => {
     const { colors, isDark } = useTheme();
@@ -242,7 +243,9 @@ const PriceBlock = ({
     onVarietyChange,
     timeRange,
     cpiAdjusted,
+    organic,
 }) => {
+    const [infoOpen, setInfoOpen] = useState(false);
     const isCardDark = bg === '#facc15' || bg === '#fdba74';
     const textColor = isCardDark ? 'black' : 'white';
     const subTextColor = isCardDark ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.8)';
@@ -320,6 +323,35 @@ const PriceBlock = ({
                 <Text style={[styles.blockLabel, { color: textColor }]}>
                     {label}
                 </Text>
+                <TouchableOpacity
+                    style={styles.infoButton}
+                    onPress={() => setInfoOpen(true)}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`How the ${label} price is calculated`}
+                >
+                    <Ionicons name="information-circle-outline" size={20} color={subTextColor} />
+                </TouchableOpacity>
+                <PriceInfoModal
+                    visible={infoOpen}
+                    onClose={() => setInfoOpen(false)}
+                    label={label}
+                    market={market}
+                    timeRange={timeRange}
+                    cpiAdjusted={cpiAdjusted}
+                    dateLabel={dateLabel}
+                    priorLabel={priorDateRange?.end
+                        ? (priorDateRange.start && priorDateRange.start !== priorDateRange.end
+                            ? `${formatDate(priorDateRange.start)} – ${formatDate(priorDateRange.end)}`
+                            : formatDate(priorDateRange.end))
+                        : null}
+                    filters={{
+                        organic,
+                        variety: selectedVariety || (varietyOptions?.length === 1 ? varietyOptions[0] : null),
+                        origin: selectedOrigin,
+                        district: selectedDistrict,
+                    }}
+                />
                 {(selectedVariety || (!selectedVariety && varietyOptions?.length === 1)) ? (
                     <Text style={{ fontSize: 12, color: subTextColor, textAlign: 'center', marginTop: -4, marginBottom: 4 }}>
                         {selectedVariety || varietyOptions[0]}
@@ -336,6 +368,11 @@ const PriceBlock = ({
                             <Text style={[styles.blockPrice, { color: textColor }]}>
                                 ${headline.avg.toFixed(2)}
                             </Text>
+                            {cpiAdjusted && (
+                                <Text style={{ fontSize: 11, color: subTextColor, textAlign: 'center', marginBottom: 2 }}>
+                                    {CPI_DOLLARS_LABEL}
+                                </Text>
+                            )}
                             {headlineCaption && (
                                 <Text style={[styles.priceCaption, { color: subTextColor }]} numberOfLines={2}>
                                     {headlineCaption}
@@ -344,11 +381,6 @@ const PriceBlock = ({
                             {headlineNote && (
                                 <Text style={{ fontSize: 10, color: subTextColor, textAlign: 'center', marginTop: 2, opacity: 0.8 }}>
                                     {headlineNote}
-                                </Text>
-                            )}
-                            {cpiAdjusted && (
-                                <Text style={{ fontSize: 9, color: subTextColor, textAlign: 'center', marginTop: 2, opacity: 0.75 }}>
-                                    {inflationRangeNote(dateRange?.start, dateRange?.end)}
                                 </Text>
                             )}
                         </>
@@ -528,6 +560,7 @@ export default function PriceWaterfallMobile({ stats, actions, originData, distr
                     onVarietyChange={(v) => actions?.setVariety(type, v)}
                     timeRange={stats.timeRange}
                     cpiAdjusted={cpiAdjusted}
+                    organic={stats.organic}
                 />
             ))}
         </View>
@@ -552,6 +585,12 @@ const styles = StyleSheet.create({
         width: '100%',
         alignItems: 'center',
         marginBottom: 12,
+    },
+    infoButton: {
+        position: 'absolute',
+        top: 10,
+        right: 10,
+        zIndex: 1,
     },
     card: {
         width: '75%',

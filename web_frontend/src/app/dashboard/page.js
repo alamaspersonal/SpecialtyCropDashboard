@@ -330,6 +330,8 @@ function DashboardContent() {
                 pricedCount: groups.reduce((n, g) => n + g.count, 0),
                 choices: groups.map(g => ({ key: g.key, basis: g.basis, name: g.packages[0] || '', count: g.count })),
                 selectedKeys,
+                // Days with priced reports, for the card's info panel
+                priceDays: new Set(filtered.filter(r => rowPrice(r)).map(r => String(r.report_date).slice(0, 10))).size,
             },
             originData: { options: orgOptions, selected: org },
             districtData: { options: distOptions, selected: dist },
@@ -696,6 +698,7 @@ function DashboardContent() {
                                                     dateRanges={dateRanges}
                                                     reportCounts={reportCounts}
                                                     breakdownData={breakdownData}
+                                                    organic={showOrganic}
                                                 />
                                             </motion.section>
                                         )}

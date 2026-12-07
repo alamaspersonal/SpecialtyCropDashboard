@@ -27,7 +27,7 @@ import { useFont } from '@shopify/react-native-skia';
 import { useTheme } from '../context/ThemeContext';
 import { Ionicons } from '@expo/vector-icons';
 import usePriceTimeSeries from '../hooks/usePriceTimeSeries';
-import { inflationPointNote, inflationRangeNote } from '../shared/cpiAdjust';
+import { CPI_DOLLARS_LABEL } from '../shared/cpiAdjust';
 import { unitInfo } from '../shared/priceEntries';
 import ExpandableBottomSheet from './ExpandableBottomSheet';
 import { ScrollView as GestureHandlerScrollView } from 'react-native-gesture-handler'; // Optional if needed, but we can stick to react-native's ScrollView
@@ -597,7 +597,7 @@ export default function PriceOverTimeChart({ filters, organicOnly, selectedVarie
                 {selectedVariety ? ` · ${selectedVariety}` : ''}
                 {showOrganic ? ' · Organic' : ' · Conventional'}
                 {granularity === 'month' ? ' · Monthly averages' : ''}
-                {cpiActive && chartData.length ? ` · ${inflationRangeNote(chartData[0].date, chartData[chartData.length - 1].date)}` : ''}
+                {cpiActive ? ` · ${CPI_DOLLARS_LABEL}` : ''}
                 {' · One package per line'}
             </Text>
 
@@ -1002,7 +1002,6 @@ export default function PriceOverTimeChart({ filters, organicOnly, selectedVarie
                 colors={colors}
                 formatMonthLabel={formatMonthLabel}
                 unitLabel={unitLabel}
-                inflationNote={cpiActive && displayTooltip ? inflationPointNote(displayTooltip.date) : null}
             />
         </View>
     );

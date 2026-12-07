@@ -417,6 +417,25 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
             const sameUnit = headline ? groups.filter(g => g.basis === headline.basis) : [];
             const currentCount = new Map(groups.map(g => [g.key, g.count]));
 
+            // For the card's info panel: the headline before CPI adjustment,
+            // and its reports per month (each month has its own multiplier).
+            let cpi = null;
+            if (factorFor && headline) {
+                const inHeadline = new Set(headline.components.map(g => g.key));
+                const nominal = priceSelection(groupPrices(current), [], selected, standardKey)
+                    .lines.find(l => l.key === headline.key);
+                const perMonth = new Map();
+                for (const e of current) {
+                    if (!e.count || !inHeadline.has(packageKey(e))) continue;
+                    const month = e.date.slice(0, 7);
+                    perMonth.set(month, (perMonth.get(month) || 0) + e.count);
+                }
+                cpi = {
+                    nominalAvg: nominal ? nominal.avg : null,
+                    months: [...perMonth].map(([month, count]) => ({ month, count })),
+                };
+            }
+
             markets[m] = {
                 lines,          // selected packages' prices, headline first
                 others: unselected,
@@ -440,6 +459,12 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
                 dateRange: spanOf(current),
                 priorDateRange: spanOf(prior),
                 reportCount: current.reduce((s, e) => s + e.rows, 0),
+                explain: {
+                    cpi,
+                    // Days with priced reports (raw rows only; monthly totals have no days)
+                    priceDays: new Set(current.filter(e => e.count && !e.isMonth).map(e => e.date)).size,
+                    usesMonthlyTotals: current.some(e => e.isMonth),
+                },
             };
             allCurrent.push(...current);
         }
@@ -448,10 +473,12 @@ export default function useWaterfallData(filters, timeRange, options = {}) {
             timeRange,
             markets,
             usesMonthly,
+            organic: showOrganic,
             overallDateRange: spanOf(allCurrent),
         };
     }, [
         entries, filteredByMarket, windowGroups, pricePackages, usesMonthly, timeRange, cpiAdjusted, packageSelections,
+        showOrganic,
     ]);
 
     const varietyOptions = useMemo(() => getUnique(entries, 'variety'), [entries]);
