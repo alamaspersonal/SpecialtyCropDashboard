@@ -85,119 +85,121 @@ These entries required a reading of the row beyond word-for-word matching. Each 
 
 All 111 entries, generated from `package_units.json`. "Only when" lists the count or origin qualifier.
 
-| Commodity | Our package | lb | Only when | 2023 row (commodity, container) |
-|---|---|---|---|---|
-| Apple Pears | Cartons 1 Layer | 11 | — | FRUIT, OTHER (Apple Pear), Carton 1-layer |
-| Apple Pears | Cartons 2 Layer | 22 | — | FRUIT, OTHER (Apple Pear), Carton or lug 2-layer |
-| Apples | Cartons Tray Pack | 40 | — | APPLES, Carton, tray or cell pack |
-| Apricots | Cartons 2 Layer Tray Pack | 18 | — | APRICOTS, 2-layer carton tray pack |
-| Apricots | Cartons Loose | 24 | — | APRICOTS, Carton loose |
-| Artichokes | Cartons | 23 | — | ARTICHOKES, Carton |
-| Avocados | Cartons 2 Layer | 25 | California | AVOCADOS, 2-layer carton (CA) |
-| Avocados | Cartons 2 Layer | 23 | Chile | AVOCADOS, 2-layer carton (CL) |
-| Beans, Round Green Type | Bushel Cartons | 30 | — | BEANS, GREEN, Bushel basket, carton or crate |
-| Beans, Round Green Type | Bushel Cartons/Crates | 30 | — | BEANS, GREEN, Bushel basket, carton or crate |
-| Beans, Round Green Type | Bushel Crates | 30 | — | BEANS, GREEN, Bushel basket, carton or crate |
-| Beets | Cartons Bunched | 20 | count 12 | BEETS, Carton or crate, 12's |
-| Beets | Crates Bunched | 20 | count 12 | BEETS, Carton or crate, 12's |
-| Bok Choy | Cartons | 30 | — | BOK CHOY, Carton or crate |
-| Bok Choy | Wga Crates | 70 | — | BOK CHOY, WGA type crate |
-| Broccoli | Cartons | 23 | count 14–18 | BROCCOLI, Carton or crate, 14-18's |
-| Cantaloupes | 1/2 Cartons | 40 | — | CANTALOUPS, 1/2 Carton or crate |
-| Cantaloupes | 2/3 Cartons | 54 | — | CANTALOUPS, 2/3 carton or crate |
-| Cauliflower | Cartons Film Wrapped | 25 | — | CAULIFLOWER, Carton film wrapped |
-| Celery | Cartons | 60 | — | CELERY, Carton or crate |
-| Chayote | Cartons | 40 | — | CHAYOTE, Carton |
-| Chinese Cabbage | Celery Crates | 50 | — | CHINESE CABBAGE, Celery crate |
-| Chinese Cabbage | Wga Crates | 70 | — | CHINESE CABBAGE, WGA type crate |
-| Cilantro | 1 1/9 Bushel Crates Bunched | 21 | — | CILANTRO, 1-1/9 bushel carton or crate bunched |
-| Cilantro | Cartons Bunched | 11 | count 30 | CILANTRO, Carton bunched 30's |
-| Corn, Sweet | Cartons | 42 | — | CORN, SWEET, Carton or crate |
-| Corn, Sweet | Cartons/Crates | 42 | — | CORN, SWEET, Carton or crate |
-| Corn, Sweet | Wirebound Crates | 42 | — | CORN, SWEET, Carton or crate |
-| Cucumbers | 1 1/9 Bushel Cartons | 55 | — | CUCUMBERS, 1-1/9 bushel carton or crate |
-| Cucumbers | 1 1/9 Bushel Cartons/Crates | 55 | — | CUCUMBERS, 1-1/9 bushel carton or crate |
-| Cucumbers | 1 1/9 Bushel Crates | 55 | — | CUCUMBERS, 1-1/9 bushel carton or crate |
-| Cucumbers | Cartons | 22 | count 24 | CUCUMBERS, Carton 24s |
-| Eggplant | 1 1/9 Bushel Cartons | 33 | — | EGGPLANT, 1-1/9 bushel carton or crate |
-| Endive | Cartons | 34 | Arizona | ESCAROLE & ENDIVE, Carton (AZ) |
-| Endive | Cartons | 25 | California | ESCAROLE & ENDIVE, Carton |
-| Escarole | Cartons | 34 | Arizona | ESCAROLE & ENDIVE, Carton (AZ) |
-| Escarole | Cartons | 25 | California | ESCAROLE & ENDIVE, Carton |
-| Honeydews | 2/3 Cartons | 30 | — | HONEYDEWS & MISC MELONS, 2/3 Carton or crate |
-| Honeydews | Flat Crates | 35 | — | HONEYDEWS & MISC MELONS, Flat crate |
-| Kiwifruit | Flats 1 Layer | 7 | — | KIWIFRUIT, 1-layer flat |
-| Lemons | Cartons | 38 | California, Arizona, Arizona-California | LEMONS, Carton (AZ & CA) |
-| Lettuce, Boston | Cartons | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
-| Lettuce, Boston | Cartons Film Lined | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
-| Lettuce, Green Leaf | Cartons | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
-| Lettuce, Green Leaf | Cartons Film Lined | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
-| Lettuce, Iceberg | Cartons | 50 | count 24 | LETTUCE, ICEBURG [sic], Carton, 24's |
-| Lettuce, Red Leaf | Cartons | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
-| Lettuce, Red Leaf | Cartons Film Lined | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
-| Lettuce, Romaine | Cartons | 40 | count 24; California, Arizona, Arizona-California | LETTUCE, ROMAINE, Carton 24's (west) |
-| Lettuce, Romaine | Cartons Film Lined | 40 | count 24; California, Arizona, Arizona-California | LETTUCE, ROMAINE, Carton 24's (west) |
-| Mangoes | Flats 1 Layer | 10 | — | MANGOES, 1-layer flats |
-| Okra | 1/2 And 5/9 Bushel Cartons/Crates | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
-| Okra | 1/2 Bushel Cartons | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
-| Okra | 1/2 Bushel Cartons/Crates | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
-| Okra | 1/2 Bushel Crates | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
-| Okra | 5/9 Bushel Cartons | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
-| Okra | 5/9 Bushel Crates | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
-| Onions, Green | Cartons Bunched | 13 | count 48 | ONIONS, GREEN, Carton 48' bunched [sic] |
-| Oranges | 4/5 Bushel Cartons | 43 | Florida | ORANGES, 4/5 bushel carton (FL) |
-| Oranges | 7/10 Bushel Cartons | 42 | Texas | ORANGES, 7/10 bushel carton (TX) |
-| Oranges | Cartons | 40 | California | ORANGES, Carton (CA) |
-| Pears | 4/5 Bushel Cartons | 45 | — | PEARS, 4/5 bushel box or carton |
-| Peppers, Anaheim | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Anaheim | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Bell Type | 1 1/9 Bushel Cartons | 28 | — | PEPPERS, 1-1/9 bushel carton or crate |
-| Peppers, Bell Type | 1 1/9 Bushel Cartons/Crates | 28 | — | PEPPERS, 1-1/9 bushel carton or crate |
-| Peppers, Bell Type | 1/2 Cartons | 15 | — | PEPPERS, 1/2 cartons |
-| Peppers, Bell Type | Flat Cartons | 11 | — | PEPPERS, Flat carton |
-| Peppers, Cherry Hot | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Chilaca | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Cubanelle | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Cubanelle | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Fresno | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Fresno | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Fresno | 1/2 Bushel Cartons/Crates | 15 | — | PEPPERS, OTHER, 1/2 & 5/9 bushel carton or crate |
-| Peppers, Habanero | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Habanero | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Hungarian Wax | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Hungarian Wax | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Jalapeno | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Jalapeno | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Manzano | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Pasilla | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Pasilla | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Poblano | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Poblano | 1 1/9 Bushel Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Serrano | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Serrano | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Thai Chili Hots | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Thai Chili Hots | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Yellow Chile | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Peppers, Yellow Chile | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
-| Persimmons | Cartons 1 Layer | 11 | — | PERSIMMONS, 1-layer carton or lug |
-| Persimmons | Cartons 2 Layer | 22 | — | PERSIMMONS, 2-layer carton or lug |
-| Persimmons | Cartons/Lugs 1 Layer | 11 | — | PERSIMMONS, 1-layer carton or lug |
-| Persimmons | Lugs 1 Layer | 11 | — | PERSIMMONS, 1-layer carton or lug |
-| Pineapples | Cartons 1 Layer | 20 | — | PINEAPPLES, 1-layer carton |
-| Pineapples | Cartons 2 Layer | 40 | — | PINEAPPLES, 2-layer carton |
-| Plums | Cartons 2 Layer | 18 | Chile | PLUMS, 2-layer carton or lug (CL) |
-| Pomegranates | Cartons 2 Layer | 22 | — | POMEGRANATES, 2-layer carton or lug |
-| Pomegranates | Cartons/Lugs 2 Layer | 22 | — | POMEGRANATES, 2-layer carton or lug |
-| Radishes | Cartons Bunched | 35 | count 48 | RADISHES, Carton or crate, 48 bunched |
-| Spinach | Cartons Bunched | 20 | count 24 | SPINACH, Carton 24s bunched |
-| Tangelos | 1/2 Bushel Cartons | 25 | — | TANGELOS, 1/2 bushel carton |
-| Tangelos | 4/5 Bushel Cartons | 43 | — | TANGELOS, 4/5 bushel carton |
-| Tangerines | 1/2 Cartons | 25 | California, Arizona, Arizona-California | TANGERINES, 1/2 carton (AZ & CA) |
-| Tangerines | 4/5 Bushel Cartons | 43 | — | TANGERINES, 4/5 bushel carton or crate |
-| Tomatoes | Flats 1 Layer | 15 | — | TOMATOES, 1-layer flats |
-| Tomatoes | Flats 2 Layer | 20 | — | TOMATOES, 2-layer flats |
-| Watermelons | Cartons | 85 | US origins | WATERMELONS, Carton |
-| Watermelons | Cartons | 35 | Mexico, Guatemala, Honduras, Costa Rica, Panama | WATERMELONS, Carton imports |
+**Table 1. Package-to-weight conversions**
+
+| # | Commodity | Our package | lb | Only when | 2023 row (commodity, container) |
+|---:|---|---|---|---|---|
+| 1 | Apple Pears | Cartons 1 Layer | 11 | — | FRUIT, OTHER (Apple Pear), Carton 1-layer |
+| 2 | Apple Pears | Cartons 2 Layer | 22 | — | FRUIT, OTHER (Apple Pear), Carton or lug 2-layer |
+| 3 | Apples | Cartons Tray Pack | 40 | — | APPLES, Carton, tray or cell pack |
+| 4 | Apricots | Cartons 2 Layer Tray Pack | 18 | — | APRICOTS, 2-layer carton tray pack |
+| 5 | Apricots | Cartons Loose | 24 | — | APRICOTS, Carton loose |
+| 6 | Artichokes | Cartons | 23 | — | ARTICHOKES, Carton |
+| 7 | Avocados | Cartons 2 Layer | 25 | California | AVOCADOS, 2-layer carton (CA) |
+| 8 | Avocados | Cartons 2 Layer | 23 | Chile | AVOCADOS, 2-layer carton (CL) |
+| 9 | Beans, Round Green Type | Bushel Cartons | 30 | — | BEANS, GREEN, Bushel basket, carton or crate |
+| 10 | Beans, Round Green Type | Bushel Cartons/Crates | 30 | — | BEANS, GREEN, Bushel basket, carton or crate |
+| 11 | Beans, Round Green Type | Bushel Crates | 30 | — | BEANS, GREEN, Bushel basket, carton or crate |
+| 12 | Beets | Cartons Bunched | 20 | count 12 | BEETS, Carton or crate, 12's |
+| 13 | Beets | Crates Bunched | 20 | count 12 | BEETS, Carton or crate, 12's |
+| 14 | Bok Choy | Cartons | 30 | — | BOK CHOY, Carton or crate |
+| 15 | Bok Choy | Wga Crates | 70 | — | BOK CHOY, WGA type crate |
+| 16 | Broccoli | Cartons | 23 | count 14–18 | BROCCOLI, Carton or crate, 14-18's |
+| 17 | Cantaloupes | 1/2 Cartons | 40 | — | CANTALOUPS, 1/2 Carton or crate |
+| 18 | Cantaloupes | 2/3 Cartons | 54 | — | CANTALOUPS, 2/3 carton or crate |
+| 19 | Cauliflower | Cartons Film Wrapped | 25 | — | CAULIFLOWER, Carton film wrapped |
+| 20 | Celery | Cartons | 60 | — | CELERY, Carton or crate |
+| 21 | Chayote | Cartons | 40 | — | CHAYOTE, Carton |
+| 22 | Chinese Cabbage | Celery Crates | 50 | — | CHINESE CABBAGE, Celery crate |
+| 23 | Chinese Cabbage | Wga Crates | 70 | — | CHINESE CABBAGE, WGA type crate |
+| 24 | Cilantro | 1 1/9 Bushel Crates Bunched | 21 | — | CILANTRO, 1-1/9 bushel carton or crate bunched |
+| 25 | Cilantro | Cartons Bunched | 11 | count 30 | CILANTRO, Carton bunched 30's |
+| 26 | Corn, Sweet | Cartons | 42 | — | CORN, SWEET, Carton or crate |
+| 27 | Corn, Sweet | Cartons/Crates | 42 | — | CORN, SWEET, Carton or crate |
+| 28 | Corn, Sweet | Wirebound Crates | 42 | — | CORN, SWEET, Carton or crate |
+| 29 | Cucumbers | 1 1/9 Bushel Cartons | 55 | — | CUCUMBERS, 1-1/9 bushel carton or crate |
+| 30 | Cucumbers | 1 1/9 Bushel Cartons/Crates | 55 | — | CUCUMBERS, 1-1/9 bushel carton or crate |
+| 31 | Cucumbers | 1 1/9 Bushel Crates | 55 | — | CUCUMBERS, 1-1/9 bushel carton or crate |
+| 32 | Cucumbers | Cartons | 22 | count 24 | CUCUMBERS, Carton 24s |
+| 33 | Eggplant | 1 1/9 Bushel Cartons | 33 | — | EGGPLANT, 1-1/9 bushel carton or crate |
+| 34 | Endive | Cartons | 34 | Arizona | ESCAROLE & ENDIVE, Carton (AZ) |
+| 35 | Endive | Cartons | 25 | California | ESCAROLE & ENDIVE, Carton |
+| 36 | Escarole | Cartons | 34 | Arizona | ESCAROLE & ENDIVE, Carton (AZ) |
+| 37 | Escarole | Cartons | 25 | California | ESCAROLE & ENDIVE, Carton |
+| 38 | Honeydews | 2/3 Cartons | 30 | — | HONEYDEWS & MISC MELONS, 2/3 Carton or crate |
+| 39 | Honeydews | Flat Crates | 35 | — | HONEYDEWS & MISC MELONS, Flat crate |
+| 40 | Kiwifruit | Flats 1 Layer | 7 | — | KIWIFRUIT, 1-layer flat |
+| 41 | Lemons | Cartons | 38 | California, Arizona, Arizona-California | LEMONS, Carton (AZ & CA) |
+| 42 | Lettuce, Boston | Cartons | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
+| 43 | Lettuce, Boston | Cartons Film Lined | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
+| 44 | Lettuce, Green Leaf | Cartons | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
+| 45 | Lettuce, Green Leaf | Cartons Film Lined | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
+| 46 | Lettuce, Iceberg | Cartons | 50 | count 24 | LETTUCE, ICEBURG [sic], Carton, 24's |
+| 47 | Lettuce, Red Leaf | Cartons | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
+| 48 | Lettuce, Red Leaf | Cartons Film Lined | 20 | count 24 | LETTUCE, OTHER LEAF, Carton 24's |
+| 49 | Lettuce, Romaine | Cartons | 40 | count 24; California, Arizona, Arizona-California | LETTUCE, ROMAINE, Carton 24's (west) |
+| 50 | Lettuce, Romaine | Cartons Film Lined | 40 | count 24; California, Arizona, Arizona-California | LETTUCE, ROMAINE, Carton 24's (west) |
+| 51 | Mangoes | Flats 1 Layer | 10 | — | MANGOES, 1-layer flats |
+| 52 | Okra | 1/2 And 5/9 Bushel Cartons/Crates | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
+| 53 | Okra | 1/2 Bushel Cartons | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
+| 54 | Okra | 1/2 Bushel Cartons/Crates | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
+| 55 | Okra | 1/2 Bushel Crates | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
+| 56 | Okra | 5/9 Bushel Cartons | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
+| 57 | Okra | 5/9 Bushel Crates | 15 | — | OKRA, 1/2 & 5/9 bushel carton or crate |
+| 58 | Onions, Green | Cartons Bunched | 13 | count 48 | ONIONS, GREEN, Carton 48' bunched [sic] |
+| 59 | Oranges | 4/5 Bushel Cartons | 43 | Florida | ORANGES, 4/5 bushel carton (FL) |
+| 60 | Oranges | 7/10 Bushel Cartons | 42 | Texas | ORANGES, 7/10 bushel carton (TX) |
+| 61 | Oranges | Cartons | 40 | California | ORANGES, Carton (CA) |
+| 62 | Pears | 4/5 Bushel Cartons | 45 | — | PEARS, 4/5 bushel box or carton |
+| 63 | Peppers, Anaheim | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 64 | Peppers, Anaheim | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 65 | Peppers, Bell Type | 1 1/9 Bushel Cartons | 28 | — | PEPPERS, 1-1/9 bushel carton or crate |
+| 66 | Peppers, Bell Type | 1 1/9 Bushel Cartons/Crates | 28 | — | PEPPERS, 1-1/9 bushel carton or crate |
+| 67 | Peppers, Bell Type | 1/2 Cartons | 15 | — | PEPPERS, 1/2 cartons |
+| 68 | Peppers, Bell Type | Flat Cartons | 11 | — | PEPPERS, Flat carton |
+| 69 | Peppers, Cherry Hot | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 70 | Peppers, Chilaca | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 71 | Peppers, Cubanelle | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 72 | Peppers, Cubanelle | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 73 | Peppers, Fresno | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 74 | Peppers, Fresno | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 75 | Peppers, Fresno | 1/2 Bushel Cartons/Crates | 15 | — | PEPPERS, OTHER, 1/2 & 5/9 bushel carton or crate |
+| 76 | Peppers, Habanero | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 77 | Peppers, Habanero | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 78 | Peppers, Hungarian Wax | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 79 | Peppers, Hungarian Wax | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 80 | Peppers, Jalapeno | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 81 | Peppers, Jalapeno | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 82 | Peppers, Manzano | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 83 | Peppers, Pasilla | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 84 | Peppers, Pasilla | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 85 | Peppers, Poblano | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 86 | Peppers, Poblano | 1 1/9 Bushel Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 87 | Peppers, Serrano | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 88 | Peppers, Serrano | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 89 | Peppers, Thai Chili Hots | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 90 | Peppers, Thai Chili Hots | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 91 | Peppers, Yellow Chile | 1 1/9 Bushel Cartons | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 92 | Peppers, Yellow Chile | 1 1/9 Bushel Cartons/Crates | 30 | — | PEPPERS, OTHER, 1-1/9 bushel carton or crate |
+| 93 | Persimmons | Cartons 1 Layer | 11 | — | PERSIMMONS, 1-layer carton or lug |
+| 94 | Persimmons | Cartons 2 Layer | 22 | — | PERSIMMONS, 2-layer carton or lug |
+| 95 | Persimmons | Cartons/Lugs 1 Layer | 11 | — | PERSIMMONS, 1-layer carton or lug |
+| 96 | Persimmons | Lugs 1 Layer | 11 | — | PERSIMMONS, 1-layer carton or lug |
+| 97 | Pineapples | Cartons 1 Layer | 20 | — | PINEAPPLES, 1-layer carton |
+| 98 | Pineapples | Cartons 2 Layer | 40 | — | PINEAPPLES, 2-layer carton |
+| 99 | Plums | Cartons 2 Layer | 18 | Chile | PLUMS, 2-layer carton or lug (CL) |
+| 100 | Pomegranates | Cartons 2 Layer | 22 | — | POMEGRANATES, 2-layer carton or lug |
+| 101 | Pomegranates | Cartons/Lugs 2 Layer | 22 | — | POMEGRANATES, 2-layer carton or lug |
+| 102 | Radishes | Cartons Bunched | 35 | count 48 | RADISHES, Carton or crate, 48 bunched |
+| 103 | Spinach | Cartons Bunched | 20 | count 24 | SPINACH, Carton 24s bunched |
+| 104 | Tangelos | 1/2 Bushel Cartons | 25 | — | TANGELOS, 1/2 bushel carton |
+| 105 | Tangelos | 4/5 Bushel Cartons | 43 | — | TANGELOS, 4/5 bushel carton |
+| 106 | Tangerines | 1/2 Cartons | 25 | California, Arizona, Arizona-California | TANGERINES, 1/2 carton (AZ & CA) |
+| 107 | Tangerines | 4/5 Bushel Cartons | 43 | — | TANGERINES, 4/5 bushel carton or crate |
+| 108 | Tomatoes | Flats 1 Layer | 15 | — | TOMATOES, 1-layer flats |
+| 109 | Tomatoes | Flats 2 Layer | 20 | — | TOMATOES, 2-layer flats |
+| 110 | Watermelons | Cartons | 85 | US origins | WATERMELONS, Carton |
+| 111 | Watermelons | Cartons | 35 | Mexico, Guatemala, Honduras, Costa Rica, Panama | WATERMELONS, Carton imports |
 
 ### Left out on purpose
 
