@@ -1,6 +1,6 @@
 // BLS CPI-U: All Urban Consumers, All Items (1982-84=100, not seasonally adjusted)
 // Source: historical-cpi-u-202601.xlsx + BLS data viewer (https://data.bls.gov/timeseries/CUUR0000SA0)
-// Base period: October 2026 (most recent published value)
+// Base period: November 2026 (most recent published value)
 //
 // Note on 2025-10: BLS did not publish October 2025 CPI due to a government
 // appropriations lapse. Value is linearly interpolated from Sep (324.800) and
@@ -113,8 +113,9 @@ export const CPI_U_ALL_ITEMS = {
   '2026-08': 334.98,
   '2026-09': 336.94,
   '2026-10': 337.511,
+  '2026-11': 336.04,
 };
 
-// The most recent published CPI value, used as the adjustment base ("Oct 2026 dollars").
-export const CPI_BASE_KEY = '2026-10';
-export const CPI_BASE_VALUE = 337.511;
+// The most recent published CPI value, used as the adjustment base ("Nov 2026 dollars").
+export const CPI_BASE_KEY = '2026-11';
+export const CPI_BASE_VALUE = 336.04;
